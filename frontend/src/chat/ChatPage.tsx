@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ApiError, createConversation, getConversation, listConversations, sendMessage,
+  type ConversationSummary, type Message,
+} from '../api'
+import Composer from './Composer'
+import ConversationList from './ConversationList'
+import MessageList from './MessageList'
+
+export type Pending = { text: string; at: string; error: string | null }
+
+const STARTERS = ['What does the AI FDE Accelerator cost?', 'Who teaches the programs?', 'Find AI Engineer jobs']
+const explain = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
+
+export default function ChatPage() {
+  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [notice, setNotice] = useState('')
+  const [showList, setShowList] = useState(false)
+  // Changes whenever another chat is opened, so late replies can tell they are no longer on screen.
+  const view = useRef(0)
+  const active = useRef<string | null>(null)
+
+  const refreshList = useCallback(() => {
+    listConversations().then(setConversations, () => {})
+  }, [])
+  useEffect(refreshList, [refreshList])
+
+  function show(id: string | null) {
+    view.current += 1
+    active.current = id
+    setActiveId(id)
+    setMessages([])
+    setPending(null)
+    setNotice('')
+    setShowList(false)
+    return view.current
+  }
+
+  async function open(id: string) {
+    const mine = show(id)
+    try {
+      const conversation = await getConversation(id)
+      if (view.current === mine) setMessages(conversation.messages)
+    } catch (e) {
+      if (view.current === mine) setNotice(explain(e))
+    }
+  }
+
+  async function send(text: string) {
+    const mine = view.current
+    const at = new Date().toISOString()
+    setPending({ text, at, error: null })
+    let id = active.current
+    try {
+      if (!id) {
+        id = (await createConversation()).id
+        if (view.current === mine) {
+          active.current = id
+          setActiveId(id)
+        }
+      }
+      const reply = await sendMessage(id, text)
+      if (view.current === mine) {
+        setMessages((m) => [...m, { id: `sent-${reply.id}`, role: 'user', content: text, created_at: at }, reply])
+        setPending(null)
+      } else if (active.current === id) {
+        void open(id) // the user left and came back while waiting
+      }
+      refreshList()
+    } catch (e) {
+      if (view.current === mine) setPending({ text, at, error: explain(e) })
+    }
+  }
+
+  const waiting = pending !== null && pending.error === null
+  const empty = messages.length === 0 && !pending && !activeId
+
+  return (
+    <div className={showList ? 'app list-open' : 'app'}>
+      <ConversationList conversations={conversations} activeId={activeId} onOpen={open} onNew={() => show(null)} />
+      <main className="chat">
+        <header className="chat-header">
+          <button className="icon back" aria-label="Show chats" onClick={() => setShowList(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <span className="avatar" aria-hidden="true">A</span>
+          <div>
+            <h1>Alumnx Assistant</h1>
+            <p>{waiting ? 'typing…' : 'Programs, careers and jobs'}</p>
+          </div>
+        </header>
+        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text)}>
+          {empty && (
+            <section className="welcome">
+              <h2>Ask me about Alumnx AI Labs</h2>
+              <p>Answers come from the Alumnx knowledge base, and each one shows its source.</p>
+              {STARTERS.map((q) => (
+                <button key={q} onClick={() => send(q)}>{q}</button>
+              ))}
+            </section>
+          )}
+          {notice && <p className="notice" role="alert">{notice}</p>}
+        </MessageList>
+        <Composer key={view.current} waiting={waiting} onSend={send} />
+      </main>
+    </div>
+  )
+}

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.chat import NO_MODEL_INTRO, REFUSAL, Chat, Classification, KBAnswer
+from app.chat import NO_MATCH, NO_MODEL_INTRO, REFUSAL, Chat, Classification, KBAnswer
 from app.kb import load_sections
 from app.llm.base import ProviderError
 from app.llm.client import LLM
@@ -94,9 +94,10 @@ async def test_no_model_gives_the_closest_section_word_for_word(pool):
     assert "limited to 5 leaders per cohort" in reply.content
 
 
-async def test_no_model_and_no_close_section_gives_the_refusal(pool):
+async def test_no_model_and_no_close_section_does_not_claim_the_kb_lacks_the_answer(pool):
     reply, _ = await ask(pool, "What is the weather in Paris?", DOWN, DOWN)
-    assert (reply.kind, reply.content) == ("refusal", REFUSAL)
+    assert (reply.kind, reply.content) == ("error", NO_MATCH)
+    assert "not in the knowledge base" not in NO_MATCH
 
 
 @pytest.mark.parametrize(

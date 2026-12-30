@@ -215,7 +215,7 @@ Fixed refusal: `That's not in the knowledge base, so I can't answer it reliably.
   - With history about the mentorship, "how much is it?" sends the earlier messages to **both** the classify and answer calls.
   - Of 12 earlier messages, only the last 8 are sent.
   - The first message of the answer prompt is identical for two different questions, so it can be cached.
-  - `LLMUnavailable` on a KB question gives the closest KB section word for word, with its source, introduced by "Here's the closest section of the knowledge base:". With no close section, it gives the fixed refusal. Neither uses a model.
+  - `LLMUnavailable` on a KB question gives the closest KB section word for word, with its source, introduced by "Here's the closest section of the knowledge base:". With no close section, it says the AI model can't be reached and to try again, because claiming the answer isn't in the knowledge base could be untrue. Neither uses a model.
   - If only `classify` is unavailable, keyword rules choose the route.
   - Small talk makes no answer call.
 - [ ] Run them. Expected: FAIL.

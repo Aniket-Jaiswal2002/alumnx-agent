@@ -1,5 +1,7 @@
 import re
+from collections import Counter
 from collections.abc import Iterable
+from math import log
 from pathlib import Path
 from typing import NamedTuple
 
@@ -12,6 +14,8 @@ STOPWORDS = set(
     "a about alumnx am an and any are as at be by can do does for from give have how i in is it me my of on or our "
     "please tell that the their them there this to us was we what when where which who will with you your".split()
 )
+
+SYNONYMS = {"cost": "fee", "price": "fee", "pricing": "fee", "charge": "fee", "teache": "teach", "taught": "teach"}
 
 
 class Section(NamedTuple):
@@ -52,18 +56,20 @@ def check_citation(sections: dict[str, Section], section_ids: Iterable[str], quo
 
 
 def _words(text: str) -> list[str]:
-    words = re.findall(r"[a-z0-9]+", _plain(text))
-    return [w.rstrip("s") if len(w) > 3 else w for w in words if w not in STOPWORDS]
+    words = (w.rstrip("s") if len(w) > 3 else w for w in re.findall(r"[a-z0-9]+", _plain(text)) if w not in STOPWORDS)
+    return [SYNONYMS.get(w, w) for w in words]
 
 
 def closest_section(sections: dict[str, Section], question: str) -> Section | None:
-    """Keyword match used only when no model is available."""
+    """Keyword match used only when no model is available. The section covering most of the question wins."""
     asked = set(_words(question))
+    titles = {id: Counter(_words(s.title)) for id, s in sections.items()}
+    texts = {id: Counter(_words(s.text)) + titles[id] for id, s in sections.items()}
+    rarity = {w: log(1 + len(sections) / (1 + sum(w in t for t in texts.values()))) for w in asked}
 
-    def score(s: Section) -> int:
-        title, text = set(_words(s.title)), set(_words(s.text))
-        return len(asked & (title | text)) + 2 * len(asked & title)
+    def score(id: str) -> tuple[int, float]:
+        covered = sum(w in texts[id] for w in asked)
+        return covered, sum(rarity[w] * (log(1 + texts[id][w]) + 2 * (w in titles[id])) for w in asked)
 
-    best = max(sections.values(), key=score)
-    matched = asked & set(_words(f"{best.title} {best.text}"))
-    return best if len(matched) >= 2 else None
+    best = max(sections, key=score)
+    return sections[best] if score(best)[0] >= 2 else None

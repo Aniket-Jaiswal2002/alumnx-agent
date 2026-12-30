@@ -25,6 +25,10 @@ REFUSAL = (
     "That's not in the knowledge base, so I can't answer it reliably. You can ask the Alumnx team at "
     "support@alumnx.com or on WhatsApp at +91 99490 14298."
 )
+NO_MATCH = (
+    "I can't reach my AI model right now, and I couldn't find a closely matching section of the knowledge base. "
+    "Please try again in a few minutes."
+)
 NO_MODEL_INTRO = "Here's the closest section of the knowledge base:"
 SMALL_TALK = (
     "Hi! I can answer questions about Alumnx AI Labs, such as programs, fees and the FDE Talent Hunt, "
@@ -155,7 +159,7 @@ class Chat:
     def _closest(self, text: str) -> Reply:
         section = closest_section(self._sections, text)
         if not section:
-            return Reply(kind="refusal", content=REFUSAL)
+            return Reply(kind="error", content=NO_MATCH)
         excerpt = section.text
         if len(excerpt) > EXCERPT_CHARS:
             excerpt = excerpt[: excerpt.rfind("\n", 0, EXCERPT_CHARS)] + "\n…"

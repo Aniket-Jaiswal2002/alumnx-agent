@@ -54,6 +54,9 @@ def test_citation_ignores_curly_quotes_and_dashes(sections):
         ("Who is Vijender Pochampally and what is his background?", "S2"),
         ("Tell me about the personalised mentorship for senior professionals", "S3.2"),
         ("How should I prepare for interviews? interview preparation tips", "S4.6"),
+        ("Who teaches the programs?", "S2"),
+        ("What does the AI FDE Accelerator cost?", "S3"),
+        ("When does the talent hunt start?", "S6"),
         ("What is the weather in Paris?", None),
     ],
 )

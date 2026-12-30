@@ -1,0 +1,74 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import type { Message, Reply } from '../api'
+import type { Pending } from './ChatPage'
+
+const LINK = /(https?:\/\/[^\s)]+[^\s).,]|[\w.+-]+@[\w-]+\.[\w.]*\w)/g
+
+function withLinks(text: string) {
+  return text.split(LINK).map((part, i) =>
+    i % 2 === 0 ? part : (
+      <a key={i} href={part.startsWith('http') ? part : `mailto:${part}`} target="_blank" rel="noreferrer">{part}</a>
+    ),
+  )
+}
+
+const Time = ({ at }: { at: string }) => (
+  <time dateTime={at}>{new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+)
+
+function ReplyBubble({ reply }: { reply: Reply }) {
+  const { sources, usage } = reply
+  return (
+    <article className="bubble in">
+      <p>{withLinks(reply.content)}</p>
+      {sources.length > 0 && (
+        <p className="source">{sources.length > 1 ? 'Sources' : 'Source'}: {sources.map((s) => s.title).join(', ')}</p>
+      )}
+      <footer>
+        {usage.tokens > 0 && (
+          <span>{`${usage.tokens.toLocaleString('en-IN')} tokens · est. $${usage.cost_usd.toFixed(4)}`}</span>
+        )}
+        <Time at={reply.created_at} />
+      </footer>
+    </article>
+  )
+}
+
+type Props = { messages: Message[]; pending: Pending | null; onRetry: () => void; children?: ReactNode }
+
+export default function MessageList({ messages, pending, onRetry, children }: Props) {
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [messages, pending])
+
+  return (
+    <div className="messages" role="log" aria-label="Messages" tabIndex={0}>
+      {children}
+      {messages.map((m) =>
+        m.role === 'assistant' ? <ReplyBubble key={m.id} reply={m} /> : (
+          <article key={m.id} className="bubble out">
+            <p>{m.content}</p>
+            <footer><Time at={m.created_at} /></footer>
+          </article>
+        ),
+      )}
+      {pending && (
+        <article className="bubble out">
+          <p>{pending.text}</p>
+          <footer><Time at={pending.at} /></footer>
+        </article>
+      )}
+      {pending?.error && (
+        <div className="failed" role="alert">
+          <span>{pending.error}</span>
+          <button onClick={onRetry}>Retry</button>
+        </div>
+      )}
+      {pending && !pending.error && (
+        <div className="bubble in dots" aria-hidden="true"><i /><i /><i /></div>
+      )}
+      <div ref={end} />
+    </div>
+  )
+}
