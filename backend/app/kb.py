@@ -58,10 +58,10 @@ def _proves_something(quote: str) -> bool:
 def check_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> list[str]:
     """Return the sections that back the quote, or [] unless it really appears in a cited section, its parent or a child.
 
-    A quote may join parts with "..." or "|". Then every part must appear in the same section.
+    A quote may join parts with "..." or "|". Then every part must pass on its own and be in the same section.
     """
     parts = [p for part in re.split(r"\.{3,}|…|\|", _plain(quote)) if (p := part.strip(" \"'*•."))]
-    if not any(_proves_something(p) for p in parts):
+    if not parts or not all(_proves_something(p) for p in parts):
         return []
     ids = dict.fromkeys("S" + m[0] for i in section_ids if (m := re.search(r"\d(\.\d)?", i)))
     cited = [sections[i] for i in ids if i in sections]

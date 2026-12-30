@@ -166,8 +166,9 @@ USD per 1M tokens, checked on the providers' pages on 30 Dec 2026:
 | `openai/gpt-oss-120b` | 0.33 | 0.165 | 0.71 |
 | `openai/gpt-oss-20b` | 0.17 | 0.085 | 0.36 |
 | `gemini-helium` | 1.50 | 0.075 | 7.50 |
+| `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 |
 
-Gemini uses `gemini-helium` for every stage. When Groq takes over, it uses 20b for `classify` and `sentiment`, and 120b for the rest.
+The order is `gemini-3.1-flash-lite`, Groq, then `gemini-helium` (decided 30 Dec). When Groq takes over, it uses 20b for `classify` and `sentiment`, and 120b for the rest.
 
 **Quota rules**
 
@@ -267,7 +268,7 @@ These replace anything different in Tasks 1 to 6.
 - `closest_excerpt(sections, question) -> tuple[Section, str] | None` replaces `closest_section`. The extract is cut around the matching lines.
 - `check_citation` tolerates ID formats and outer quotation marks, also looks in a cited section's parent and children, and rejects quotes under 4 words unless they hold a figure or an address.
 - Each model attempt gets 20 s in total, all calls for one message share 40 s, and a provider that times out is skipped for 60 s. Pass the deadline on: `llm.complete(..., deadline=...)`. Timed-out calls keep their estimated input tokens in the log.
-- Gemini brings two models: `gemini-helium`, then `gemini-3.1-flash-lite` (0.25 / 0.025 / 1.50 per 1M). Order to be confirmed after the 10-question comparison. An attempt gets 12 s when another model is waiting, 20 s otherwise.
+- `check_citation` accepts parts joined with "..." or "|" only if each part passes the length rule and all are in the same section. An attempt gets 12 s when another model is waiting, 20 s otherwise.
 - `complete(..., keep_trying=True)` asks every model again until the deadline when they were only busy. Answers use it; classification does not. A model that says to wait over 90 s is skipped until then.
 - When every model stays busy, the reply says so, and the screen shows an "Ask again" button.
 - Old history is dropped when a request could not fit a model's per-minute token limit.

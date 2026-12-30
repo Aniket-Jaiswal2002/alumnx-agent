@@ -54,6 +54,14 @@ def test_prompt_labels_sections(sections):
         (["S3", "S3.1"], "AI FDE Accelerator (Standard) | ₹20,060 incl. GST", ["S3", "S3.1"]),
         (["S3"], "AI FDE Accelerator (Standard) ... ₹15,000 incl. GST", []),
         (["S3"], "Fee ... Program", []),
+        # A real part never carries an invented one, whichever comes first.
+        (["S3"], "₹25,000 incl. GST (₹21,186 + 18% GST) ... payable in twelve monthly instalments", []),
+        (["S3"], "payable in twelve monthly instalments | ₹25,000 incl. GST (₹21,186 + 18% GST)", []),
+        (["S3.2"], "limited to 5 leaders per cohort ... we do guarantee you a job", []),
+        # Both parts real, but one is too short to prove anything.
+        (["S3"], "Fee ... ₹25,000 incl. GST", []),
+        # Both parts real, but from sections that are not the same one.
+        (["S1", "S3.2"], "limited to 5 leaders per cohort ... support@alumnx.com", []),
         (["S3"], "limited to 5 leaders per cohort", ["S3.2"]),  # cited the parent of the right section
     ],
 )

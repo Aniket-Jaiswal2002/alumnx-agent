@@ -6,7 +6,7 @@ from pydantic import BaseModel, ValidationError
 
 from .base import MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS, BadOutput, Completion, Overloaded, ProviderError, RateLimited, Usage
 
-MODEL, BACKUP_MODEL = "gemini-helium", "gemini-3.1-flash-lite"
+MODEL, LAST_RESORT_MODEL = "gemini-3.1-flash-lite", "gemini-helium"
 STEP = {"user": "user_input", "assistant": "model_output"}
 
 
