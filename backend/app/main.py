@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
+from . import dashboard
 from .api import router
 from .chat import Chat
 from .config import Settings
@@ -32,6 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Alumnx agent", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.include_router(router)
+    app.include_router(dashboard.open_router)
+    app.include_router(dashboard.router)
 
     @app.api_route("/health", methods=["GET", "HEAD"])
     async def ping():

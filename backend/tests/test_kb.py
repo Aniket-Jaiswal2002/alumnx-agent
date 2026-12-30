@@ -61,6 +61,8 @@ def test_prompt_labels_sections(sections):
         (["S3"], "AI FDE Accelerator (Standard) - ₹20,060 incl. GST", ["S3"]),
         (["S3"], "AI FDE Accelerator (Standard) - ₹15,000 incl. GST", []),
         (["S3"], "Fee - ₹20,060 incl. GST", []),
+        (["S5.5"], "An autonomous solar-powered drone for farm yield detection", ["S5.5"]),
+        (["S5.5"], "An autonomous solar-powered boat for farm yield detection", []),
         (["S3"], "AI FDE Accelerator with Placement Support   ₹25,000 incl. GST (₹21,186 + 18% GST)", ["S3"]),
         (["S3"], "AI FDE Accelerator with Placement Support   ₹15,000 incl. GST", []),
         (["S3"], "AI FDE Accelerator with Placement Support payable in instalments ₹25,000 incl. GST", []),

@@ -83,7 +83,7 @@ def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quo
 
     A quote may join parts with "..." or "|". Then every part must pass on its own and be in the same section.
     """
-    parts = [p for part in re.split(r"\.{3,}|…|\|", _plain(quote)) if (p := part.strip(" \"'*•."))]
+    parts = [p for part in re.split(r"\.{3,}|…|\|", _plain(quote)) if (p := re.sub(r"^(an?|the) ", "", part.strip(" \"'*•.")))]
     if not parts:
         return [], "no_quote"
     if not all(_proves_something(p) for p in parts):

@@ -80,6 +80,9 @@ The MCP client has a hard-coded allow-list of the two search tools. Any other to
 - **AI:** for conversations with no human feedback, a background job judges sentiment from the chat. **[call]** It runs after 10 quiet minutes, and when the dashboard opens if any chats are still unscored.
 - They are stored in separate tables and shown in separate charts labelled "Human provided" and "AI evaluated". They are never added together.
 
+### Observability
+Custom, in our own Postgres. No outside tracing service, so chats and resume details stay with us. The organiser confirmed on 30 Dec that this is fine if it is good enough. Every reply stores its route, model, fallbacks and reasons, source check result and reason, cited section, and time, tokens and cost per stage. The dashboard opens conversation, then message, then trace, and counts blocked answers, fallbacks, timeouts and busy replies.
+
 ### Dashboard
 Question categories, human feedback, AI sentiment, tokens and cost by stage, a conversation list with a detail view (messages, tokens and cost per query), and the latest eval results.
 
@@ -117,20 +120,21 @@ FastAPI serves the built React app from one container on Render's free plan, wit
 ## Checks
 
 - **KB eval:** 30 questions: 20 answerable, 7 unanswerable, 3 tricky (the 5-week quote, a follow-up that needs context, an instruction to ignore the rules). Scored on correct facts, correct section and correct refusal. The model used is recorded with the results.
-- **Job-match check:** 3 made-up resumes, comparing our top 5 with the raw MCP order.
+- **Job-match eval:** 4 made-up resumes, each with jobs that must rank high and jobs that must rank low, scored by code on saved job lists.
 - **Unit tests:** citation check, `post_job` refusal, resume clean-up, cost calculation.
-- Evals run on Gemini, the same model as the live app, with fallback turned off.
+- Evals run on Gemini, the same model as the live app, with fallback turned off. Runs are saved in `evals/results/`, so the live dashboard shows them.
+- **Deploy gate:** `main` deploys only when the latest eval passed for exactly this version of the answering code.
 
 ## Schedule
 
 | Day | Done when |
 |---|---|
 | 31 Dec | Architecture form submitted (done 30 Dec). Chat, KB answers and token log live. MCP connection tried once. |
-| 1 Jan | Resume upload, job search and re-ranking live. |
-| 2 Jan | Dashboard, feedback, sentiment and evals live. |
+| 1 Jan | Resume upload, job search, re-ranking and the job-match eval live. Trace view and eval tab live (built 30 Dec). |
+| 2 Jan | Feedback, sentiment and dashboard polish live. |
 | 3 Jan | Polish, README, video. Submitted by evening. |
 
-If time runs short, cut in this order: eval results on the dashboard (keep them in the README), charts over time, typing indicator. Never cut a must-have scope.
+If time runs short, cut in this order: charts over time, typing indicator, dashboard polish. Traces and evals stay: the organiser said on 30 Dec that judges will look for them. Never cut a must-have scope.
 
 ## Hosting decision
 

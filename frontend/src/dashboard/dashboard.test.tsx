@@ -1,0 +1,106 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, test, vi } from 'vitest'
+import DashboardPage from './DashboardPage'
+
+const none = { blocked: 0, fallbacks: 0, timeouts: 0, busy: 0 }
+const SUMMARY = {
+  totals: { ...none, blocked: 1, fallbacks: 2, conversations: 3, messages: 8, tokens: 60000, cost_usd: 0.016, avg_ms: 4200 },
+  days: [{ day: '2026-12-30', messages: 8, cost_usd: 0.016 }],
+  stages: [{ stage: 'answer', model: 'openai/gpt-oss-120b', calls: 5, failed: 1, avg_ms: 500, tokens: 40000, cost_usd: 0.01 }],
+  reasons: [{ reason: 'overloaded', count: 2 }],
+}
+const CHAT = { ...none, blocked: 1, id: 'c1', title: 'Mentorship size?', last: '2026-12-30T10:00:00Z', messages: 1, tokens: 9000, cost_usd: 0.002 }
+const TRACE = {
+  ...none, blocked: 1, fallbacks: 1, id: 'm1', at: CHAT.last, question: 'How many people join?', reply: "That's not in the knowledge base.", kind: 'refusal',
+  category: 'other', sources: [], route: 'kb', sorted_by: 'model', answered_by: 'model', ms: 3100, tokens: 9000, cost_usd: 0.002,
+  check: { result: 'blocked', reason: 'quote_not_found', quote: 'limited to 50 leaders', section_ids: ['S3.2'], draft: 'Fifty leaders.' },
+  steps: [
+    { type: 'call', stage: 'answer', model: 'gemini-3.1-flash-lite', status: 'failed', error: 'timeout', ms: 12000, input_tokens: 7000, cached_tokens: 0, output_tokens: 0, cost_usd: 0.001 },
+    { type: 'switch', stage: 'answer', from_model: 'gemini-3.1-flash-lite', to_model: 'openai/gpt-oss-120b', reason: 'timeout' },
+    { type: 'call', stage: 'answer', model: 'openai/gpt-oss-120b', status: 'ok', error: null, ms: 500, input_tokens: 7000, cached_tokens: 6900, output_tokens: 90, cost_usd: 0.001 },
+  ],
+}
+const RUN = { id: 'r2', kind: 'kb', model: 'gemini-3.1-flash-lite', total: 30, passed: 29, at: CHAT.last, unsupported: 0, asked_again: 2, median_ms: 4000, cost_usd: 0.04 }
+const EVALS = { runs: [
+  { ...RUN, results: [{ id: 'a', type: 'answerable', question: 'What is week 4?', outcome: 'refused', problem: 'Refused, although the answer is there', answer: 'x', cited: [], check: TRACE.check }, { id: 'b', outcome: 'passed', question: 'Fine?' }] },
+  { ...RUN, id: 'r1', passed: 26, unsupported: 1 },
+] }
+
+let signedIn: boolean
+beforeEach(() => {
+  signedIn = true
+  location.hash = ''
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+    if (url.endsWith('/login')) {
+      signedIn = JSON.parse(String(init?.body)).passcode === 'right'
+      return signedIn ? json({ ok: true }) : json({ detail: "That passcode isn't right." }, 401)
+    }
+    if (!signedIn) return json({ detail: 'no' }, 401)
+    if (url.includes('/summary')) return json(SUMMARY)
+    if (url.includes('/conversations/c1')) return json({ id: 'c1', title: CHAT.title, messages: [TRACE] })
+    if (url.includes('/conversations?')) return json(url.endsWith('only=busy') ? [] : [CHAT])
+    if (url.includes('/evals')) return json(EVALS)
+    throw new Error(url)
+  }))
+})
+
+test('asks for the passcode and opens only with the right one', async () => {
+  signedIn = false
+  render(<DashboardPage />)
+  await userEvent.type(await screen.findByLabelText('Passcode'), 'wrong{Enter}')
+  expect(await screen.findByText("That passcode isn't right.")).toBeInTheDocument()
+  await userEvent.clear(screen.getByLabelText('Passcode'))
+  await userEvent.type(screen.getByLabelText('Passcode'), 'right{Enter}')
+  expect(await screen.findByText('$0.0160')).toBeInTheDocument()
+})
+
+test('health shows cost, reply time, problems and the latest score at once', async () => {
+  render(<DashboardPage />)
+  const totals = await screen.findByRole('region', { name: 'Totals' })
+  expect(totals).toHaveTextContent('$0.0160')
+  expect(totals).toHaveTextContent('4.2 s')
+  expect(await within(totals).findByText('29 of 30')).toBeInTheDocument()
+  const problems = screen.getByRole('region', { name: 'Problems' })
+  for (const label of ['Blocked answers1', 'Fallbacks2', 'Timeouts0', 'Busy replies0']) expect(problems).toHaveTextContent(label)
+})
+
+test('a problem count opens the traces behind it, with every reason in words', async () => {
+  render(<DashboardPage />)
+  await userEvent.click(await screen.findByRole('button', { name: /Blocked answers/ }))
+  const traces = await screen.findByRole('region', { name: 'Traces' })
+  await within(traces).findByText('How many people join?')
+  for (const text of [
+    'Knowledge base question', 'gpt-oss-120b', 'the quote is not in the cited section', 'limited to 50 leaders', 'Fifty leaders.',
+    'S3.2 (not accepted)', 'took too long to answer', 'Timed out', '12.0 s', '6,900 cached',
+  ]) expect(traces).toHaveTextContent(text)
+})
+
+test('a filter opens the message with the problem, even when it is the first one', async () => {
+  location.hash = '#conversations/blocked'
+  const fine = { ...TRACE, ...none, id: 'm2', question: 'Later question', check: null }
+  const fetched = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).includes('/conversations/c1') ? new Response(JSON.stringify({ id: 'c1', title: 't', messages: [TRACE, fine] })) : fetched(url, init))
+  render(<DashboardPage />)
+  const card = async (text: string) => (await screen.findByText(text)).closest('details')
+  expect(await card('How many people join?')).toHaveAttribute('open')
+  expect(await card('Later question')).not.toHaveAttribute('open')
+})
+
+test('an empty filter says so', async () => {
+  location.hash = '#conversations'
+  render(<DashboardPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Busy' }))
+  expect(await screen.findByText('No conversations here in this period.')).toBeInTheDocument()
+})
+
+test('accuracy shows the latest score, the failed questions and the history', async () => {
+  location.hash = '#accuracy'
+  render(<DashboardPage />)
+  expect(await screen.findByText('Failed questions (1)')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'What is week 4?' })).toBeInTheDocument()
+  expect(screen.queryByText('Fine?')).not.toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'Score of each run' })).getAllByRole('listitem').map((l) => l.querySelector('.cap')?.textContent)).toEqual(['26', '29'])
+})

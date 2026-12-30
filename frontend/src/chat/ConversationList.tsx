@@ -35,6 +35,7 @@ export default function ConversationList({ conversations, activeId, onOpen, onNe
           </li>
         ))}
       </ul>
+      <a className="to-dashboard" href="/dashboard">Dashboard</a>
     </nav>
   )
 }

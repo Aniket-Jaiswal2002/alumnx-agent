@@ -109,6 +109,18 @@ JOB_SEARCH = re.compile(
 )
 
 
+# "We don't offer X" is a guess when the knowledge base only fails to mention X.
+SAYS_NO = re.compile(
+    r"\b(alumnx( ai labs)?|we)( currently)? (do not|does not|don't|doesn't)( currently)? (have|offer|provide|accept|allow|give|run)\b"
+    r"(?! (any |specific )*(information|details))|\bthere (is|are) (currently )?no\b(?! (information|details|mention))", re.I,
+)
+NEGATIVE = re.compile(r"\b(no|not|never|without)\b|n't\b", re.I)
+
+
+def unproven_no(answer: str, quote: str) -> bool:
+    return bool(SAYS_NO.search(answer.replace("’", "'")) and not NEGATIVE.search(quote.replace("’", "'")))
+
+
 def route_by_keywords(text: str) -> Classification:
     """Used only when no model can classify the message."""
     if GREETING.fullmatch(text.strip()):
@@ -163,6 +175,8 @@ class Chat:
         answer = found.answer.strip()
         if not (found.answerable and answer):
             result, reason = "declined", "not_in_knowledge_base"
+        elif cited and unproven_no(answer, found.quote):
+            result, reason = "blocked", "unproven_no"
         else:
             result = "passed" if cited else "blocked"
         trace = {"answered_by": "model", "check": {

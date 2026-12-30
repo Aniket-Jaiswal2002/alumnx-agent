@@ -1,0 +1,35 @@
+// Plain words for the codes the server stores.
+export const REASONS: Record<string, string> = {
+  timeout: 'took too long to answer, or had just timed out',
+  overloaded: 'the provider said it was overloaded',
+  rate_limited: 'the provider said we were asking too fast',
+  minute_limit: 'its per-minute limit was reached',
+  daily_limit: 'its daily limit was reached',
+  bad_output: 'it replied in the wrong format',
+  error: 'it returned an error',
+}
+export const CHECKS: Record<string, string> = {
+  quote_found: 'the quote is in the cited section, word for word',
+  quote_found_nearby: 'the quote is word for word in the section above or below the cited one',
+  no_quote: 'the model gave no quote',
+  quote_too_short: 'part of the quote is too short to prove anything',
+  no_such_section: 'the model cited no section that exists',
+  quote_not_found: 'the quote is not in the cited section',
+  unproven_no: 'the answer says no, but the quote doesn’t: the knowledge base just doesn’t mention it',
+  not_in_knowledge_base: 'the model said the knowledge base does not cover this',
+}
+export const ROUTES: Record<string, string> = {
+  kb: 'Knowledge base question', jobs: 'Job search', small_talk: 'Small talk', off_topic: 'Off topic',
+}
+export const STAGES: Record<string, string> = { classify: 'Sort the message', answer: 'Write the answer' }
+export const OUTCOMES: Record<string, string> = {
+  wrong: 'Wrong or incomplete', refused: 'Refused, but the answer exists', unsupported: 'Not supported by the knowledge base', no_reply: 'No reply',
+}
+export const say = (words: Record<string, string>, code: string | null) => (code ? (words[code] ?? code) : '–')
+
+export const seconds = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`)
+export const usd = (n: number | null) => (n === null ? '–' : `$${n.toFixed(4)}`)
+export const count = (n: number) => n.toLocaleString('en-IN')
+export const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+export const model = (name: string) => name.replace('openai/', '')

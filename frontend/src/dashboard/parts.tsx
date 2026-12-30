@@ -1,0 +1,53 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { SignedOut } from '../api'
+
+/** Load data, and reload when `key` changes. */
+export function useLoad<T>(load: () => Promise<T>, key: string, onSignedOut: () => void) {
+  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key: '' })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const run = useCallback(load, [key])
+  useEffect(() => {
+    let current = true
+    run().then(
+      (data) => current && setState({ key, data }),
+      (e) => {
+        if (!current) return
+        if (e instanceof SignedOut) onSignedOut()
+        else setState({ key, error: e.message })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [run, key, onSignedOut])
+  return state.key === key ? state : { key }
+}
+
+export function Loaded<T>({ state, children }: { state: { data?: T; error?: string }; children: (data: T) => ReactNode }) {
+  if (state.error) return <p className="note" role="alert">{state.error}</p>
+  if (!state.data) return <p className="note">Loading…</p>
+  return children(state.data)
+}
+
+const MARKS = { good: '✓', bad: '✕', warn: '!', plain: '–' }
+export const Badge = ({ tone, children }: { tone: keyof typeof MARKS; children: ReactNode }) => (
+  <span className={`badge ${tone}`}><i aria-hidden="true">{MARKS[tone]}</i>{children}</span>
+)
+
+type Column = { key: string; label: string; value: number; tip: string }
+/** One series of columns. The value sits on each cap while there is room, and always in the tooltip. */
+export function Columns({ data, max, name }: { data: Column[]; max?: number; name: string }) {
+  const top = max ?? Math.max(1, ...data.map((d) => d.value))
+  return (
+    <ul className="columns" aria-label={name}>
+      {data.map((d) => (
+        <li key={d.key} tabIndex={0} aria-label={d.tip}>
+          <span className="tip" aria-hidden="true">{d.tip}</span>
+          <span className="cap" aria-hidden="true">{data.length <= 14 ? d.value : ''}</span>
+          <span className="bar" style={{ height: `${(d.value / top) * 120}px` }} />
+          <span className="x" aria-hidden="true">{d.label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}

@@ -45,3 +45,50 @@ export const createConversation = () => call<{ id: string }>('/conversations', p
 export const getConversation = (id: string) => call<Conversation>(`/conversations/${id}`)
 export const sendMessage = (id: string, text: string, messageId: string) =>
   call<Reply>(`/conversations/${id}/messages`, post({ text, id: messageId }))
+
+export type Problem = 'blocked' | 'fallbacks' | 'timeouts' | 'busy'
+type Counts = Record<Problem, number>
+export type Totals = Counts & { conversations: number; messages: number; tokens: number; cost_usd: number; avg_ms: number }
+export type Stage = { stage: string; model: string; calls: number; failed: number; avg_ms: number; tokens: number; cost_usd: number }
+export type Summary = {
+  totals: Totals
+  days: { day: string; messages: number; cost_usd: number }[]
+  stages: Stage[]
+  reasons: { reason: string; count: number }[]
+}
+export type TracedChat = Counts & { id: string; title: string; last: string; messages: number; tokens: number; cost_usd: number }
+export type Step =
+  | {
+      type: 'call'; stage: string; model: string; status: string; error: string | null; ms: number | null
+      input_tokens: number; cached_tokens: number; output_tokens: number; cost_usd: number
+    }
+  | { type: 'switch'; stage: string; from_model: string; to_model: string | null; reason: string }
+export type Check = { result: 'passed' | 'blocked' | 'declined'; reason: string; quote: string; section_ids: string[]; draft: string | null }
+export type Trace = Counts & {
+  id: string; at: string; question: string; reply: string; kind: string; category: string | null; sources: Source[]
+  route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null
+  ms: number | null; tokens: number; cost_usd: number; steps: Step[]
+}
+export type EvalResult = {
+  id: string; type: string; question: string; outcome: string; problem: string; answer: string; cited: string[]; check: Check | null
+}
+export type EvalRun = {
+  id: string; kind: string; model: string; total: number; passed: number; at: string
+  unsupported: number | null; asked_again: number | null; median_ms: number | null; cost_usd: number | null; results?: EvalResult[]
+}
+
+/** The dashboard needs the passcode first. */
+export class SignedOut extends ApiError {}
+
+async function dash<T>(path: string): Promise<T> {
+  const response = await fetch(`/api/dashboard${path}`).catch(() => null)
+  if (response?.status === 401) throw new SignedOut('Please enter the passcode.')
+  if (!response?.ok) throw new ApiError("Couldn't load this. Please try again.")
+  return response.json()
+}
+
+export const signIn = (passcode: string) => call<unknown>('/dashboard/login', post({ passcode }))
+export const getSummary = (days: number) => dash<Summary>(`/summary?days=${days}`)
+export const getTracedChats = (days: number, only: string) => dash<TracedChat[]>(`/conversations?days=${days}&only=${only}`)
+export const getTraces = (id: string) => dash<{ id: string; title: string; messages: Trace[] }>(`/conversations/${id}`)
+export const getEvals = () => dash<{ runs: EvalRun[] }>('/evals')

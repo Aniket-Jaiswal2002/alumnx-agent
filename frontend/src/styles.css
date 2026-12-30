@@ -27,6 +27,7 @@ a { color: var(--link); }
 .sidebar header { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 8px 0 20px; flex: none; }
 .sidebar h2 { font-size: 21px; font-weight: 600; }
 .sidebar ul { list-style: none; overflow-y: auto; }
+.to-dashboard { display: flex; align-items: center; min-height: 48px; margin-top: auto; padding: 0 20px; border-top: 1px solid var(--line); flex: none; }
 .sidebar li button { display: flex; gap: 12px; align-items: baseline; width: 100%; padding: 15px 20px; border: 0; background: none; text-align: left; }
 .sidebar li button:hover, .sidebar li button[aria-current] { background: var(--field); }
 .sidebar .title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

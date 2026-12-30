@@ -164,3 +164,19 @@ async def test_the_trace_shows_when_no_model_was_available(pool):
 async def test_fixed_replies_have_a_trace_without_a_check(pool):
     reply, _ = await ask(pool, "hello", Classification(route="small_talk", category="other", job_query=""))
     assert reply.trace["answered_by"] == "fixed_reply" and reply.trace["check"] is None
+
+
+@pytest.mark.parametrize("answer, section, quote, result", [
+    ("Alumnx AI Labs does not have an office in Mumbai. Our office is in Hyderabad.", "S1", "5th Floor, CS Coworking Spaces, Whitefields", "blocked"),
+    ("We don't currently offer instalments.", "S3", "₹25,000 incl. GST (₹21,186 + 18% GST)", "blocked"),
+    ("There are no discounts for students.", "S3", "₹25,000 incl. GST (₹21,186 + 18% GST)", "blocked"),
+    ("We do not offer a job guarantee.", "S3.1", "We do not guarantee a job.", "passed"),
+    ("Our office is in Hyderabad. We do not have information about a Mumbai office.", "S1", "5th Floor, CS Coworking Spaces, Whitefields", "passed"),
+    ("You do not need prior AI experience.", "S3.1", "you should be comfortable programming", "passed"),
+])
+async def test_a_no_needs_a_quote_that_says_no(pool, answer, section, quote, result):
+    given = KBAnswer(answerable=True, answer=answer, section_ids=[section], quote=quote)
+    reply, _ = await ask(pool, "?", KB, given)
+    assert reply.trace["check"]["result"] == result
+    if result == "blocked":
+        assert reply.kind == "refusal" and reply.trace["check"]["reason"] == "unproven_no"
