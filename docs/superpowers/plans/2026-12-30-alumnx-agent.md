@@ -42,7 +42,7 @@
 |---|---|
 | 31 Dec, first thing | Submit the architecture form. Create the Railway Hobby account and add payment. Create one Gemini project, add about $5 prepaid, and create its key. Create a Groq key. Tell me the daily limits shown for each (Groq console Limits page, AI Studio rate limits page). Create an empty public GitHub repo. |
 | 31 Dec, before Task 6 | Copy your MCP link from alumnx.com/jobs into `.env` and Railway variables. |
-| 31 Dec | Ask in the WhatsApp group whether the "About Alumnx" doc is the correct knowledge base. |
+| Done | The live "About Alumnx AI Labs" doc is the correct knowledge base (confirmed with the organiser on 30 Dec). |
 | 3 Jan | Record the video and submit the final form. |
 
 ## File Structure
@@ -403,7 +403,7 @@ Question format: `{id, question, history, type, must_include: [...], must_not_in
 
 ### Task 13: Final checks and README
 
-**Files:** Create `README.md`; modify as needed
+**Files:** Complete `README.md` (started on 30 Dec; keep its knowledge base line); modify as needed
 
 - [ ] Run all tests, `gitleaks git`, and a search of git history for `api.alumnx.com/mcp/`. Expected: all pass, with no matches except the masked example in `.env.example`.
 - [ ] Check the Gemini prepaid balance and top it up if it is under $3. Rerun the KB eval if prompts changed since the last run.

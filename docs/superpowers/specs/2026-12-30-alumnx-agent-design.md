@@ -30,7 +30,7 @@ The aim is a top 2 finish. A small product that never breaks on the live link be
    | Participation steps | 7 | 6 |
    | Certificate for everyone | Not mentioned | Yes |
 
-   The live copy matches the participant guide. **[call]** Use the live copy, saved in `kb/`. Confirm in the WhatsApp group.
+   The live copy matches the participant guide. **Decided:** use the live copy, saved as `kb/alumnx-kb-2026-12-29.txt` (confirmed with the organiser on 30 Dec).
 
 2. **Groq's free plan is tight for a whole-KB prompt.** Its published limits for `gpt-oss-120b` and `gpt-oss-20b` are 10 requests a minute, 100 requests a day, 8K tokens a minute and 200K tokens a day, per model. The KB alone is roughly 7K tokens. Cached tokens don't count towards the limits, but a cache hit isn't guaranteed. This is why Gemini is the primary model and Groq the fallback.
 
