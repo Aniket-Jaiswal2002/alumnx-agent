@@ -1,0 +1,14 @@
+{
+  "meta": null,
+  "content": [
+    {
+      "type": "text",
+      "text": "Here are jobs matching your resume's skills and experience:\n\n1. **AI Automation Engineer** at DataBeat\n   Experience: 0-3 yrs | Location: Hyderabad, India | India | Skills: Python, SQL, LangChain, FastAPI, LangGraph\n   Apply: https://alumnx.com/jobs/7896e8d9\n\n2. **Trainee - AI (Freshers)** at YASH Technologies\n   Experience: Fresher | Location: Bengaluru, India | Skills: Python, Generative AI, LLMS, Rag, Vector Databases\n   Apply: https://alumnx.com/jobs/7e2ea04a\n\n3. **AI Engineer** at Orison InfoSystem\n   Experience: 2-5 yrs | Location: India | Skills: Python, Machine Learning, LLM APIs, Rag, Vector Databases\n   Apply: https://alumnx.com/jobs/57937cd2\n\n4. **AI Engineer Intern (Content Engine)** at dubdub\n   Experience: Fresher | Location: Bengaluru, India | Skills: LLMS, Python, evaluation, Prompt Engineering\n   Apply: https://alumnx.com/jobs/c1763546\n\n5. **AI Engineer** at Kutlerri.ai\n   Experience: 2+ yrs | Location: India | Skills: AI Agents, LLMS, Python\n   Apply: https://alumnx.com/jobs/f48c609b\n\n6. **AI Engineer (Manufacturing Engineering)** at Airbus India Private Limited\n   Experience: Fresher | Location: India | Skills: Python, Generative AI, Agentic AI, Machine Learning, Deep Learning\n   Apply: https://alumnx.com/jobs/bcdb0d9f\n\n7. **AI/ML Intern** at IQVIA\n   Experience: Fresher | Location: India | Skills: Python, Machine Learning, Statistics, Pandas, numpy\n   Apply: https://alumnx.com/jobs/c311aeb4\n\n8. **ML Content Engineer (Intern)** at TensorTonic\n   Experience: Fresher | Location: Delhi, India | Bengaluru, India | Skills: Machine Learning, Python, Technical Writing, ML Algorithms\n   Apply: https://alumnx.com/jobs/28d7fca5\n\n9. **Data Engineer** at Kutlerri.ai\n   Experience: 2+ yrs | Location: India | Skills: Data Engineering, SQL, Python, Data Pipelines\n   Apply: https://alumnx.com/jobs/db5d083d\n\n10. **Forward Deployed Engineer** at Abacus.AI\n   Experience: 3+ yrs | Location: India | Skills: LLMS, Rag, Prompt Engineering, ML Lifecycle, Solution Architecture\n   Apply: https://alumnx.com/jobs/7a6c5965",
+      "annotations": null,
+      "meta": null
+    }
+  ],
+  "structured_content": null,
+  "is_error": false,
+  "result_type": "complete"
+}
