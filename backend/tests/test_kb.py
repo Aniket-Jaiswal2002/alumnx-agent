@@ -1,6 +1,6 @@
 import pytest
 
-from app.kb import KB_PATH, check_citation, closest_section, kb_prompt, load_sections
+from app.kb import KB_PATH, check_citation, closest_excerpt, kb_prompt, load_sections
 
 
 @pytest.fixture(scope="module")
@@ -37,6 +37,18 @@ def test_prompt_labels_sections(sections):
         (["S3.2"], "leaders", []),
         (["S3.2"], "Limited  to 5\nleaders per cohort", ["S3.2"]),
         (["S1"], "limited to 5 leaders per cohort", []),
+        (["S3.1"], "₹20,060 incl. GST (₹17,000 + 18% GST)", ["S3"]),  # the fee table is in the parent section
+        (["3.2"], "limited to 5 leaders per cohort", ["S3.2"]),
+        (["[S3.2]"], "limited to 5 leaders per cohort", ["S3.2"]),
+        (["S3.2"], '"limited to 5 leaders per cohort..."', ["S3.2"]),
+        (["S3.2"], "“limited to 5 leaders per cohort…”", ["S3.2"]),
+        (["S3"], "₹25,000", ["S3"]),
+        (["S1"], "support@alumnx.com", ["S1"]),
+        (["S6"], "Vijender", []),  # too little to prove anything
+        (["S1"], "Alumnx AI Labs", []),
+        (["S3"], "5,000 incl. GST", []),  # part of ₹25,000
+        (["S3"], "₹25", []),
+        (["S3"], "₹20,0", []),
         (["S3"], "limited to 5 leaders per cohort", ["S3.2"]),  # cited the parent of the right section
     ],
 )
@@ -49,17 +61,24 @@ def test_citation_ignores_curly_quotes_and_dashes(sections):
 
 
 @pytest.mark.parametrize(
-    "question, expected",
+    "question, expected, fact",
     [
-        ("Who is Vijender Pochampally and what is his background?", "S2"),
-        ("Tell me about the personalised mentorship for senior professionals", "S3.2"),
-        ("How should I prepare for interviews? interview preparation tips", "S4.6"),
-        ("Who teaches the programs?", "S2"),
-        ("What does the AI FDE Accelerator cost?", "S3"),
-        ("When does the talent hunt start?", "S6"),
-        ("What is the weather in Paris?", None),
+        ("Who is Vijender Pochampally and what is his background?", "S2", "IIT Guwahati"),
+        ("Tell me about the personalised mentorship for senior professionals", "S3.2", "5 leaders per cohort"),
+        ("How should I prepare for interviews? interview preparation tips", "S4.6", "mock interviews"),
+        ("Who teaches the programs?", "S2", "Primary instructor"),
+        ("What does the AI FDE Accelerator cost?", "S3", "₹20,060"),
+        ("When does the talent hunt start?", "S6", "29 Dec 2026"),
+        ("When does the next Accelerator start?", "S3.1", "18 Jan"),
+        ("Do you guarantee a job?", "S3.1", "We do not guarantee a job"),
     ],
 )
-def test_closest_section(sections, question, expected):
-    found = closest_section(sections, question)
-    assert (found.id if found else None) == expected
+def test_closest_excerpt_contains_the_answer(sections, question, expected, fact):
+    section, excerpt = closest_excerpt(sections, question)
+    assert section.id == expected
+    assert fact.lower() in excerpt.lower()
+    assert len(excerpt) <= 910
+
+
+def test_no_excerpt_for_an_unrelated_question(sections):
+    assert closest_excerpt(sections, "What is the weather in Paris?") is None

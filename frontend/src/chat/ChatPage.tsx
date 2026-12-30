@@ -7,7 +7,7 @@ import Composer from './Composer'
 import ConversationList from './ConversationList'
 import MessageList from './MessageList'
 
-export type Pending = { text: string; at: string; error: string | null }
+export type Pending = { id: string; text: string; at: string; error: string | null }
 
 const STARTERS = ['What does the AI FDE Accelerator cost?', 'Who teaches the programs?', 'Find AI Engineer jobs']
 const explain = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
@@ -49,10 +49,11 @@ export default function ChatPage() {
     }
   }
 
-  async function send(text: string) {
+  // Retry passes the same messageId, so the server can tell it already has the message.
+  async function send(text: string, messageId: string = crypto.randomUUID()) {
     const mine = view.current
     const at = new Date().toISOString()
-    setPending({ text, at, error: null })
+    setPending({ id: messageId, text, at, error: null })
     let id = active.current
     try {
       if (!id) {
@@ -62,7 +63,7 @@ export default function ChatPage() {
           setActiveId(id)
         }
       }
-      const reply = await sendMessage(id, text)
+      const reply = await sendMessage(id, text, messageId)
       if (view.current === mine) {
         setMessages((m) => [...m, { id: `sent-${reply.id}`, role: 'user', content: text, created_at: at }, reply])
         setPending(null)
@@ -71,7 +72,7 @@ export default function ChatPage() {
       }
       refreshList()
     } catch (e) {
-      if (view.current === mine) setPending({ text, at, error: explain(e) })
+      if (view.current === mine) setPending({ id: messageId, text, at, error: explain(e) })
     }
   }
 
@@ -92,7 +93,7 @@ export default function ChatPage() {
             <p>{waiting ? 'typing…' : 'Programs, careers and jobs'}</p>
           </div>
         </header>
-        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text)}>
+        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id)}>
           {empty && (
             <section className="welcome">
               <h2>Ask me about Alumnx AI Labs</h2>
@@ -104,7 +105,7 @@ export default function ChatPage() {
           )}
           {notice && <p className="notice" role="alert">{notice}</p>}
         </MessageList>
-        <Composer key={view.current} waiting={waiting} onSend={send} />
+        <Composer key={view.current} waiting={waiting} onSend={(text) => send(text)} />
       </main>
     </div>
   )

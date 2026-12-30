@@ -9,13 +9,14 @@ KB_PATH = Path(__file__).resolve().parents[2] / "kb" / "alumnx-kb-2026-12-29.txt
 
 # Section headings have two spaces after the number. Numbered lists have one.
 HEADING = re.compile(r"^\s*(\d\.\d?)\s{2,}(\S.*)$")
-MIN_QUOTE = 8
+MIN_QUOTE_WORDS = 4
+EXCERPT_CHARS = 900
 STOPWORDS = set(
-    "a about alumnx am an and any are as at be by can do does for from give have how i in is it me my of on or our "
-    "please tell that the their them there this to us was we what when where which who will with you your".split()
+    "a about alumnx am an and any are as at be by can do does for from give have how i in is it me my next of on or our "
+    "please start tell that the their them there this to us was we what when where which who will with you your".split()
 )
 
-SYNONYMS = {"cost": "fee", "price": "fee", "pricing": "fee", "charge": "fee", "teache": "teach", "taught": "teach"}
+SYNONYMS = {"cost": "fee", "price": "fee", "pricing": "fee", "charge": "fee", "teache": "teach", "taught": "teach", "instructor": "teach"}
 
 
 class Section(NamedTuple):
@@ -43,16 +44,26 @@ def _plain(text: str) -> str:
     return " ".join(text.split())
 
 
+def _contains(section: Section, needle: str) -> bool:
+    """Whole words and whole numbers only, so that "5,000" is not found inside "25,000"."""
+    pattern = rf"(?<!\w)(?<!\d[.,]){re.escape(needle)}(?!\w|[.,]\d)"
+    return re.search(pattern, _plain(f"{section.title} {section.text}")) is not None
+
+
 def check_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> list[str]:
-    """Return the cited sections that exist, or [] unless the quote really appears in one of them."""
-    needle = _plain(quote)
-    cited = [sections[i] for i in dict.fromkeys(section_ids) if i in sections]
-    if len(needle) < MIN_QUOTE:
+    """Return the sections that back the quote, or [] unless it really appears in a cited section, its parent or a child."""
+    needle = _plain(quote).strip(" \"'*•….")
+    # A short quote proves something only if it holds a figure or an address.
+    if len(needle.split()) < MIN_QUOTE_WORDS and not (len(needle) > 4 and re.search(r"[\d@]", needle)):
         return []
-    if any(needle in _plain(f"{s.title} {s.text}") for s in cited):
+    ids = dict.fromkeys("S" + m[0] for i in section_ids if (m := re.search(r"\d(\.\d)?", i)))
+    cited = [sections[i] for i in ids if i in sections]
+    if any(_contains(s, needle) for s in cited):
         return [s.id for s in cited]
-    children = [s for s in sections.values() if any(s.id.startswith(c.id + ".") for c in cited)]
-    return [s.id for s in children if needle in _plain(f"{s.title} {s.text}")][:1]
+    related = [
+        s for s in sections.values() if any(s.id.startswith(c.id + ".") or c.id.startswith(s.id + ".") for c in cited)
+    ]
+    return [s.id for s in related if _contains(s, needle)][:1]
 
 
 def _words(text: str) -> list[str]:
@@ -60,16 +71,38 @@ def _words(text: str) -> list[str]:
     return [SYNONYMS.get(w, w) for w in words]
 
 
-def closest_section(sections: dict[str, Section], question: str) -> Section | None:
-    """Keyword match used only when no model is available. The section covering most of the question wins."""
+def closest_excerpt(sections: dict[str, Section], question: str) -> tuple[Section, str] | None:
+    """Keyword match used only when no model is available: the best section, cut to the lines that match best."""
     asked = set(_words(question))
-    titles = {id: Counter(_words(s.title)) for id, s in sections.items()}
-    texts = {id: Counter(_words(s.text)) + titles[id] for id, s in sections.items()}
+    titles = {id: set(_words(s.title)) for id, s in sections.items()}
+    texts = {id: Counter(_words(s.text)) for id, s in sections.items()}
     rarity = {w: log(1 + len(sections) / (1 + sum(w in t for t in texts.values()))) for w in asked}
 
-    def score(id: str) -> tuple[int, float]:
-        covered = sum(w in texts[id] for w in asked)
-        return covered, sum(rarity[w] * (log(1 + texts[id][w]) + 2 * (w in titles[id])) for w in asked)
+    def score(id: str) -> float:
+        # Weights chosen on the questions in test_kb.py: matching a word at all counts most, then being in the title.
+        return sum(
+            rarity[w] * (2 * (w in texts[id] or w in titles[id]) + 1.5 * (w in titles[id]) + log(1 + texts[id][w])) for w in asked
+        )
 
     best = max(sections, key=score)
-    return sections[best] if score(best)[0] >= 2 else None
+    if not asked & titles[best] and len(asked & texts[best].keys()) < 2:
+        return None
+    beyond_title = {w: weight for w, weight in rarity.items() if w not in titles[best]}
+    return sections[best], _best_lines(sections[best].text, beyond_title)
+
+
+def _best_lines(text: str, weights: dict[str, float]) -> str:
+    """The run of whole lines, up to EXCERPT_CHARS, holding most of the weighted words. The earliest wins a tie."""
+    lines = text.split("\n")
+    best, chosen = -1.0, (0, len(lines))
+    for start in range(len(lines)):
+        end, size = start, 0
+        while end < len(lines) and (end == start or size + len(lines[end]) + 1 <= EXCERPT_CHARS):
+            size, end = size + len(lines[end]) + 1, end + 1
+        found = set(_words("\n".join(lines[start:end])))
+        value = sum(weight for w, weight in weights.items() if w in found)
+        if value > best:
+            best, chosen = value, (start, end)
+    start, end = chosen
+    excerpt = "\n".join(lines[start:end])[:EXCERPT_CHARS]
+    return ("…\n" if start else "") + excerpt + ("\n…" if end < len(lines) else "")

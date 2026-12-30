@@ -56,6 +56,9 @@ class Quota:
     def _limit(self, model: str) -> Limit:
         return self._limits.get(model) or Limit()
 
+    def tokens_per_minute(self, model: str) -> int | None:
+        return self._limit(model).tpm
+
     def _day_start(self, limit: Limit) -> datetime:
         now = self._now()
         if limit.window == "rolling_24h":

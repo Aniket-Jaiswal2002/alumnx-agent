@@ -1,5 +1,6 @@
 """Turns one user message into one reply: classify it, then answer from the knowledge base or hand over to job search."""
 import re
+import time
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -7,12 +8,12 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
-from .kb import Section, check_citation, closest_section, kb_prompt
+from .kb import Section, check_citation, closest_excerpt, kb_prompt
 from .llm.base import LLMUnavailable, Out
 from .llm.client import LLM
 
 CONTEXT_MESSAGES = 8
-EXCERPT_CHARS = 900
+REPLY_SECONDS = 40  # all model calls for one message together
 IST = ZoneInfo("Asia/Kolkata")
 
 Route = Literal["kb", "jobs", "small_talk", "off_topic"]
@@ -125,7 +126,7 @@ class Chat:
         self, text: str, history: list[dict], conversation_id: UUID | None = None, message_id: UUID | None = None
     ) -> Reply:
         recent = [{"role": m["role"], "content": m["content"]} for m in history[-CONTEXT_MESSAGES:]]
-        ids = (conversation_id, message_id)
+        ids = (conversation_id, message_id, time.monotonic() + REPLY_SECONDS)
         try:
             messages = [{"role": "system", "content": CLASSIFY_PROMPT}, *recent, {"role": "user", "content": text}]
             sorted_as = await self._llm.complete("classify", messages, Classification, *ids)
@@ -157,12 +158,10 @@ class Chat:
         return Reply(kind="answer", content=found.answer.strip(), sources=[self._source(i) for i in cited])
 
     def _closest(self, text: str) -> Reply:
-        section = closest_section(self._sections, text)
-        if not section:
+        found = closest_excerpt(self._sections, text)
+        if not found:
             return Reply(kind="error", content=NO_MATCH)
-        excerpt = section.text
-        if len(excerpt) > EXCERPT_CHARS:
-            excerpt = excerpt[: excerpt.rfind("\n", 0, EXCERPT_CHARS)] + "\n…"
+        section, excerpt = found
         return Reply(kind="answer", content=f"{NO_MODEL_INTRO}\n\n{excerpt}", sources=[self._source(section.id)])
 
     def _source(self, id: str) -> Source:

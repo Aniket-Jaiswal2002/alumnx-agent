@@ -3,7 +3,7 @@ from typing import NamedTuple, Protocol
 from pydantic import BaseModel, ConfigDict
 
 MAX_OUTPUT_TOKENS = 900
-TIMEOUT_SECONDS = 25
+TIMEOUT_SECONDS = 25  # per network read, inside the SDKs. The client also limits each whole call.
 
 
 class Out(BaseModel):

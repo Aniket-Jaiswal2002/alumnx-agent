@@ -260,6 +260,17 @@ Fixed refusal: `That's not in the knowledge base, so I can't answer it reliably.
 
 ## 1 January: resume and jobs
 
+### Changes after the 31 Dec review
+
+These replace anything different in Tasks 1 to 6.
+
+- `closest_excerpt(sections, question) -> tuple[Section, str] | None` replaces `closest_section`. The extract is cut around the matching lines.
+- `check_citation` tolerates ID formats and outer quotation marks, also looks in a cited section's parent and children, and rejects quotes under 4 words unless they hold a figure or an address.
+- Each model attempt gets 20 s in total, all calls for one message share 40 s, and a provider that times out is skipped for 60 s. Pass the deadline on: `llm.complete(..., deadline=...)`. Timed-out calls keep their estimated input tokens in the log.
+- Old history is dropped when a request could not fit a model's per-minute token limit.
+- Message sends carry a client-chosen `id`. Repeating an `id` returns the saved reply. Uploads (Task 9) must do the same.
+- The message limit is counted under a per-browser lock. Only `POST /api/conversations` sets the cookie.
+
 ### Task 7: Read a resume safely
 
 **Files:** Create `backend/app/jobs/resume.py`, `backend/app/privacy.py`; tests `test_resume.py`, `test_privacy.py`; made-up resumes in `evals/resumes/`

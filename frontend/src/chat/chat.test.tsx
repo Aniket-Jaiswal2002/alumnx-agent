@@ -71,6 +71,12 @@ test('a failed message stays on screen with Retry, and Retry sends it once', asy
   routes['POST /api/conversations/c1/messages'] = () => json(ANSWER)
   await userEvent.click(retry)
   await screen.findByText(ANSWER.content)
+  const ids = vi.mocked(fetch).mock.calls
+    .filter(([url]) => String(url).endsWith('/messages'))
+    .map(([, init]) => JSON.parse(String(init!.body)).id)
+  expect(ids).toHaveLength(2)
+  expect(ids[0]).toBeTruthy()
+  expect(ids[1]).toBe(ids[0]) // so the server can recognise the repeat
   expect(within(log()).getAllByText('cost?')).toHaveLength(1)
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
 })

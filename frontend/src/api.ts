@@ -43,4 +43,5 @@ const post = (body?: unknown): RequestInit => ({
 export const listConversations = () => call<ConversationSummary[]>('/conversations')
 export const createConversation = () => call<{ id: string }>('/conversations', post())
 export const getConversation = (id: string) => call<Conversation>(`/conversations/${id}`)
-export const sendMessage = (id: string, text: string) => call<Reply>(`/conversations/${id}/messages`, post({ text }))
+export const sendMessage = (id: string, text: string, messageId: string) =>
+  call<Reply>(`/conversations/${id}/messages`, post({ text, id: messageId }))

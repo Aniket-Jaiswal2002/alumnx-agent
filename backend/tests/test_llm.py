@@ -1,3 +1,5 @@
+import asyncio
+import time
 from decimal import Decimal
 
 import pytest
@@ -14,8 +16,8 @@ class Word(Out):
     word: str
 
 
-def llm(pool, *providers, limits=None):
-    return LLM(providers, Quota(pool, limits or {}), retry_delay=0)
+def llm(pool, *providers, limits=None, **options):
+    return LLM(providers, Quota(pool, limits or {}), retry_delay=0, **options)
 
 
 async def rows(pool, table):
@@ -85,3 +87,52 @@ async def test_unexpected_exception_still_falls_back(pool):
     first, second = FakeProvider(ValueError("sdk bug")), fake_groq(Word(word="backup"))
     assert (await llm(pool, first, second).complete("answer", MSG, Word)).word == "backup"
     assert [c["status"] for c in await rows(pool, "llm_calls")] == ["failed", "ok"]
+
+
+class HangingProvider(FakeProvider):
+    async def complete(self, model, messages, schema):
+        self.calls.append(messages)
+        await asyncio.sleep(30)
+
+
+async def test_a_hanging_provider_is_cut_off_skipped_for_a_while_and_its_input_counted(pool):
+    first, second = HangingProvider(), fake_groq(Word(word="a"), Word(word="b"))
+    model = llm(pool, first, second, call_seconds=0.1)
+    started = time.monotonic()
+    await model.complete("answer", MSG, Word)
+    await model.complete("answer", MSG, Word)
+    assert time.monotonic() - started < 1
+    assert len(first.calls) == 1  # not retried, and not tried again by the next call
+    assert [e["reason"] for e in await rows(pool, "provider_events")] == ["timeout", "timeout"]
+    timed_out = (await rows(pool, "llm_calls"))[0]
+    assert timed_out["status"] == "failed" and timed_out["input_tokens"] > 0
+
+
+async def test_a_provider_is_tried_again_after_its_pause(pool):
+    first = HangingProvider()
+    model = llm(pool, first, call_seconds=0.05, pause_seconds=0.05)
+    for _ in range(2):
+        with pytest.raises(LLMUnavailable):
+            await model.complete("answer", MSG, Word)
+        await asyncio.sleep(0.1)
+    assert len(first.calls) == 2
+
+
+async def test_nothing_is_sent_after_the_deadline(pool):
+    p = FakeProvider(Word(word="late"))
+    with pytest.raises(LLMUnavailable):
+        await llm(pool, p).complete("answer", MSG, Word, deadline=time.monotonic() - 1)
+    assert p.calls == []
+
+
+async def test_old_history_is_dropped_to_fit_a_small_per_minute_limit(pool):
+    messages = [
+        {"role": "system", "content": "s" * 4400},
+        *({"role": "user", "content": f"{i}" * 4400} for i in range(4)),
+        {"role": "user", "content": "the question"},
+    ]
+    p = fake_groq(Word(word="ok"))
+    await llm(pool, p, limits={p.model: Limit(tpm=3500)}).complete("answer", messages, Word)
+    sent = p.calls[0]["messages"]
+    assert sent[0] == messages[0] and sent[-1] == messages[-1]
+    assert sent[1:-1] == messages[3:5]  # the newest two still fit

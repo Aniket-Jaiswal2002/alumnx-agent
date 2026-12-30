@@ -62,10 +62,11 @@ class Store:
             "usage": {"tokens": sum(u["tokens"] for u in used), "cost_usd": sum(u["cost_usd"] for u in used)},
         }
 
-    async def recent(self, conversation_id: UUID, limit: int) -> list[dict]:
+    async def recent(self, conversation_id: UUID, limit: int, before: UUID) -> list[dict]:
         rows = await self._pool.fetch(
             "select role, content from messages where conversation_id = $1 and kind is distinct from 'error' "
-            "order by created_at desc limit $2", conversation_id, limit,
+            "and created_at < (select created_at from messages where id = $3) "
+            "order by created_at desc limit $2", conversation_id, limit, before,
         )
         return [dict(r) for r in reversed(rows)]
 
@@ -76,7 +77,19 @@ class Store:
             browser_id, minutes,
         )
 
-    async def add_question(self, conversation_id: UUID, text: str) -> UUID:
+    async def asked_in(self, question_id: UUID) -> UUID | None:
+        return await self._pool.fetchval(
+            "select conversation_id from messages where id = $1 and role = 'user'", question_id
+        )
+
+    async def reply_to(self, question_id: UUID) -> dict | None:
+        row = await self._pool.fetchrow(
+            MESSAGES + "where m.conversation_id = (select conversation_id from messages where id = $1) "
+            "and m.meta ->> 'question_id' = $1::text", question_id,
+        )
+        return _message(row) if row else None
+
+    async def add_question(self, conversation_id: UUID, id: UUID, text: str) -> None:
         title = " ".join(text.split())
         if len(title) > TITLE_CHARS:
             title = title[: TITLE_CHARS - 1].rstrip() + "…"
@@ -86,9 +99,9 @@ class Store:
                 "(select 1 from messages where conversation_id = $1) then title else $2 end where id = $1",
                 conversation_id, title,
             )
-            return await db.fetchval(
-                "insert into messages (conversation_id, role, content) values ($1, 'user', $2) returning id",
-                conversation_id, text,
+            await db.execute(
+                "insert into messages (id, conversation_id, role, content) values ($1, $2, 'user', $3)",
+                id, conversation_id, text,
             )
 
     async def add_reply(self, conversation_id: UUID, question_id: UUID, reply: Reply) -> dict:
