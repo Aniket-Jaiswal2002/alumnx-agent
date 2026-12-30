@@ -1,6 +1,6 @@
 # Alumnx agent: design
 
-Status: approved 30 Dec 2026, with Railway Hobby as the host.
+Status: approved 30 Dec 2026, with hosting changed the same day to Render and Neon.
 Items marked **[call]** are choices made while writing this up, not decisions you gave. Correct any of them.
 
 ## Intent
@@ -112,7 +112,7 @@ One interface, `complete(stage, messages, schema)`, with Gemini and Groq version
 - Per-browser message limits and the quota guard protect the allowance.
 
 ### Hosting
-FastAPI serves the built React app from one container on Railway Hobby, with Railway Postgres in the same project.
+FastAPI serves the built React app from one container on Render's free plan, with Postgres on Neon's free plan. Both are in Singapore. UptimeRobot requests `/health` every 5 minutes.
 
 ## Checks
 
@@ -125,7 +125,7 @@ FastAPI serves the built React app from one container on Railway Hobby, with Rai
 
 | Day | Done when |
 |---|---|
-| 31 Dec | Architecture form submitted. Chat, KB answers and token log live. MCP connection tried once. |
+| 31 Dec | Architecture form submitted (done 30 Dec). Chat, KB answers and token log live. MCP connection tried once. |
 | 1 Jan | Resume upload, job search and re-ranking live. |
 | 2 Jan | Dashboard, feedback, sentiment and evals live. |
 | 3 Jan | Polish, README, video. Submitted by evening. |
@@ -134,6 +134,9 @@ If time runs short, cut in this order: eval results on the dashboard (keep them 
 
 ## Hosting decision
 
-**Host.** Render's free service sleeps after 15 idle minutes and takes about a minute to wake. Railway's free plan also sleeps.
-- **Chosen: Railway Hobby, $5 a month minimum.** Always on, with Postgres alongside.
-- **Not chosen:** Render free plus an outside service that pings it so it stays awake, with Postgres on another free host. More pieces, and a missed ping means a one-minute wait for a judge.
+**Chosen 30 Dec: Render free for the app and Neon free for Postgres, $0 a month.**
+- Render sleeps after 15 minutes without a request and takes about a minute to wake. UptimeRobot's free plan requests `/health` every 5 minutes so that doesn't happen.
+- `/health` touches neither the database nor a model. Neon can still sleep after 5 idle minutes, and pings use no compute hours or model quota. `/api/health` does check the database and is for manual use only.
+- Render gives 750 free hours a month per workspace. One service running all of January needs 744, so no second free service can run in that workspace.
+- Render may restart a free service at any time. Chats are in Neon, so they survive.
+- **Not chosen:** Railway Hobby, $5 a month, always on. Hugging Face Spaces: Docker needs a paid plan, and Neon's port is blocked.

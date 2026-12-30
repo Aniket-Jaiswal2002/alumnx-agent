@@ -31,6 +31,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.include_router(router)
 
+    @app.api_route("/health", methods=["GET", "HEAD"])
+    async def ping():
+        """Render and the 5-minute ping call this. It must never touch the database, or Neon could not sleep."""
+        return {"status": "ok"}
+
     @app.get("/api/health")
     async def health():
         return {"status": "ok", "db": await app.state.pool.fetchval("select true")}

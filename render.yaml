@@ -1,0 +1,22 @@
+# Render reads this file to create the service. Values marked "sync: false" are typed into Render, never saved here.
+services:
+  - type: web
+    name: alumnx-agent
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ALUMNX_MCP_URL
+        sync: false
+      - key: DASHBOARD_PASSCODE
+        sync: false
+      - key: COOKIE_SECRET
+        generateValue: true

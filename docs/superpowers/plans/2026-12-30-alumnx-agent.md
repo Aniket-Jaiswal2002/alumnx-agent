@@ -6,7 +6,7 @@
 
 **Architecture:** One FastAPI service runs a fixed pipeline (classify, then a KB, jobs or small-talk route) and serves the built React app. Every model call goes through one provider layer that logs tokens and cost to Postgres. Job search uses the Alumnx MCP server through a client that allows only two tools.
 
-**Tech Stack:** Python 3.11+, FastAPI, asyncpg, Pydantic v2, `groq`, `google-genai`, `mcp` 2.4 (`from mcp import Client`), `pypdf`, `python-docx`, pytest with pytest-asyncio; React, Vite and TypeScript, Recharts, Vitest; Docker; Railway Hobby with Railway Postgres.
+**Tech Stack:** Python 3.11+, FastAPI, asyncpg, Pydantic v2, `groq`, `google-genai`, `mcp` 2.4 (`from mcp import Client`), `pypdf`, `python-docx`, pytest with pytest-asyncio; React, Vite and TypeScript, Recharts, Vitest; Docker; Render (free) with Neon Postgres (free).
 
 **Spec:** `docs/superpowers/specs/2026-12-30-alumnx-agent-design.md`
 
@@ -25,7 +25,7 @@
 - Gemini (prepaid) is the primary provider for every stage, live and in evals. Groq is the fallback.
 - Every model attempt, including retries and failures, passes through the quota guard first.
 - An independent review runs at the end of each day. Important findings are fixed before the next day's tasks start.
-- Commit after every task. Push to `main` deploys to Railway.
+- Commit after every task. Push to `main` deploys to Render.
 
 ## Review Focus
 
@@ -40,8 +40,9 @@
 
 | When | What |
 |---|---|
-| 31 Dec, first thing | Submit the architecture form. Create the Railway Hobby account and add payment. Create one Gemini project, add about $5 prepaid, and create its key. Create a Groq key. Tell me the daily limits shown for each (Groq console Limits page, AI Studio rate limits page). Create an empty public GitHub repo. |
-| 31 Dec, before Task 6 | Copy your MCP link from alumnx.com/jobs into `.env` and Railway variables. |
+| 31 Dec, first thing | Create free Neon, Render and UptimeRobot accounts. Turn on billing for the Gemini project (about $5 prepaid). Tell me the daily limits shown for each (Groq console Limits page, AI Studio rate limits page). |
+| 31 Dec, before Task 6 | Copy your MCP link from alumnx.com/jobs into `.env` and Render's environment variables. |
+| Done | Architecture form submitted (30 Dec). |
 | Done | The live "Alumnx-AI-Labs-Overview" doc is the correct knowledge base (confirmed with the organiser on 30 Dec). |
 | 3 Jan | Record the video and submit the final form. |
 
@@ -73,21 +74,22 @@ frontend/src/
   chat/            ConversationList, MessageList, Composer, JobCard, FeedbackBar
   dashboard/       Dashboard, charts, ConversationDetail
 evals/             kb_questions.json, resumes/, run_kb.py, run_jobs.py, results/
-kb/  Dockerfile  railway.json  .env.example  README.md
+kb/  Dockerfile  render.yaml  .env.example  README.md
 ```
 
 ---
 
 ## 31 December: chat, KB and token tracking live
 
-### Task 1: Skeleton live on Railway
+### Task 1: Skeleton live on Render
 
-**Files:** Create `backend/app/main.py`, `config.py`, `db.py`, `schema.sql`, `backend/requirements.txt`, `frontend/` (Vite React TypeScript template), `Dockerfile`, `railway.json`, `.env.example`, `.gitignore`, `backend/tests/conftest.py`, `backend/tests/test_health.py`
+**Files:** Create `backend/app/main.py`, `config.py`, `db.py`, `schema.sql`, `backend/requirements.txt`, `frontend/` (Vite React TypeScript template), `Dockerfile`, `render.yaml`, `.env.example`, `.gitignore`, `backend/tests/conftest.py`, `backend/tests/test_health.py`
 
 **Interfaces produced:**
 - `Settings` with the environment names above, plus `PRIMARY_PROVIDER` (default `gemini`), `FALLBACK_PROVIDER` (default `groq`) and `MODEL_LIMITS` (JSON)
 - `db.pool() -> asyncpg.Pool`
 - `GET /api/health -> {"status": "ok", "db": true}`
+- `GET` or `HEAD /health -> {"status": "ok"}`, touching neither the database nor a model
 
 Tables in `schema.sql` (all `create table if not exists`, UUID keys, `created_at timestamptz default now()`):
 
@@ -109,8 +111,8 @@ Tables in `schema.sql` (all `create table if not exists`, UUID keys, `created_at
 - [ ] Implement the skeleton. FastAPI serves `frontend/dist` at `/` and falls back to `index.html` for non-API paths. The Dockerfile builds the frontend with Node, then runs `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` on Python 3.12 slim.
 - [ ] Run the test. Expected: PASS.
 - [ ] Confirm `.env` is in `.gitignore`. Add a gitleaks pre-push hook and run `gitleaks git`. Expected: no leaks found.
-- [ ] Commit and push. You connect the repo in Railway, add Postgres and set the variables, with app sleeping turned off.
-- [ ] Open `/api/health` on the Railway URL. Expected: `{"status":"ok","db":true}`.
+- [ ] Commit and push. You create the Neon database, then a Render Blueprint from the repo, and fill in the variables. Add an UptimeRobot HTTP monitor on `/health`, every 5 minutes.
+- [ ] Open `/api/health` on the Render URL. Expected: `{"status":"ok","db":true}`.
 
 ### Task 2: Knowledge base sections and citation check
 
@@ -413,14 +415,14 @@ Question format: `{id, question, history, type, must_include: [...], must_not_in
 - [ ] Check the Gemini prepaid balance and top it up if it is under $3. Rerun the KB eval if prompts changed since the last run.
 - [ ] On the live link, in a private window on a phone and a laptop: starter question, follow-up, refusal, resume upload, job links, feedback, return visit, dashboard. Also try 10 quick messages. Expected: no raw errors.
 - [ ] Load the live link after an hour idle. Expected: it opens in under 3 seconds.
-- [ ] Set a Railway spending limit and check today's usage.
+- [ ] Check Render's free hours, Neon's compute hours, and that UptimeRobot shows no gaps.
 - [ ] Set every limit to 0 in a local copy and chat with it. Expected: sourced KB extracts and portal-order jobs, no errors.
 - [ ] Write the README: the customer problem, live link, flowchart, how to run it (`docker build`, `docker run --env-file .env`), decisions and reasons (from `docs/decisions.md`), eval results with the model named, cost per conversation, privacy and security, known limits, what you would do next. Commit and push.
 
 ### Task 14: Video and submission
 
 - [ ] Write a script under 2 min 45 s: problem (15 s), chat with source and refusal (40 s), resume to jobs (40 s), dashboard and cost (30 s), architecture and two decisions (30 s), eval result (10 s).
-- [ ] You record it with no `.env`, Railway variables or MCP link on screen. Set it to be viewable by anyone with the link, and test it in a private window.
+- [ ] You record it with no `.env`, Render variables or MCP link on screen. Set it to be viewable by anyone with the link, and test it in a private window.
 - [ ] You submit the final form by the evening: live URL, dashboard passcode, GitHub link, video link.
 
 ## If time runs short
