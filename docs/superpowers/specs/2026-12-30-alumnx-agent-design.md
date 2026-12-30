@@ -1,0 +1,138 @@
+# Alumnx agent: design
+
+Status: approved 30 Dec 2026, with Railway Hobby as the host.
+Items marked **[call]** are choices made while writing this up, not decisions you gave. Correct any of them.
+
+## Intent
+
+A web chat that looks and feels like WhatsApp, where someone can ask about Alumnx AI Labs, upload a resume, and get jobs that fit. A dashboard shows Alumnx how the agent is doing and what it costs.
+
+The aim is a top 2 finish. A small product that never breaks on the live link beats a larger one that sometimes does.
+
+**Goals**
+- All three must-have scopes work from start to finish on the live link.
+- Answers come only from the knowledge base (KB), and the agent says so when something isn't there.
+- Job results are visibly better than the raw MCP results.
+- Every model call has a recorded token count and estimated cost.
+
+**Non-goals:** real WhatsApp, user accounts, a vector database, posting jobs, languages beyond what the model handles by itself.
+
+**What would make it a failure:** a judge sees a rate-limit error, a slow first load, an invented fact, or a leaked key.
+
+## Constraints found in the brief
+
+1. **The KB link in the guide opens a trashed file.** The guide's Scope 1 link (`12lz4L7r…`) is an older copy in the owner's trash. The "About Alumnx" link (`1XV5_rqB…`) has the same title, is live, and was edited on 29 Dec. The only differences concern the Talent Hunt:
+
+   | Fact | Trashed copy | Live copy |
+   |---|---|---|
+   | Hunt starts | 28 Dec, 8 PM | 29 Dec, 11 AM |
+   | Winners announced | By 6 Jan | 7 Jan |
+   | Participation steps | 7 | 6 |
+   | Certificate for everyone | Not mentioned | Yes |
+
+   The live copy matches the participant guide. **[call]** Use the live copy, saved in `kb/`. Confirm in the WhatsApp group.
+
+2. **Groq's free plan is tight for a whole-KB prompt.** Its published limits for `gpt-oss-120b` and `gpt-oss-20b` are 10 requests a minute, 100 requests a day, 8K tokens a minute and 200K tokens a day, per model. The KB alone is roughly 7K tokens. Cached tokens don't count towards the limits, but a cache hit isn't guaranteed. This is why Gemini is the primary model and Groq the fallback.
+
+3. **The MCP input format is unknown.** The guide doesn't say whether `search_jobs_by_resume` takes text or a file. It is checked on 31 Dec, a day before it is needed.
+
+4. **The KB has a trap.** One alumni quote mentions a "5-week structure", while the current program is 6 weeks. The eval set covers this.
+
+## Approaches
+
+The main choices were already made. This records why, for the README.
+
+| Choice | Alternative | Why this one |
+|---|---|---|
+| Whole KB in the prompt | Vector search over chunks | The KB is about 4,700 words. Search adds a way to miss the right passage and saves little. Revisit if the KB grows about tenfold. |
+| Fixed pipeline with a classifier | Free-running agent that picks its own tools | There are only a few routes. A fixed flow is easier to test, cheaper, and cannot reach `post_job`. |
+| One Docker deploy | Separate frontend and backend hosts | One URL, no cross-origin setup, one thing to keep running. |
+| Own re-ranking | Raw MCP results | The guide says unchanged results earn only basic marks. |
+
+## How it works
+
+### Chat
+- React (Vite) app served by FastAPI: conversation list, message bubbles, typing indicator, attachment button, feedback buttons under each reply.
+- **[call]** No login. A random ID in a secure, HTTP-only cookie identifies the browser, so returning users see their old conversations. Judges can start at once.
+- The model sees the last 8 messages. Full history stays in Postgres.
+
+### Message flow
+1. **Classify** the message: KB question, job search, small talk, or off-topic. KB questions also get a dashboard category: programs and fees, schedule and curriculum, founder and company, career advice, success stories, Talent Hunt, other.
+2. **KB question:** the prompt is the rules, then the whole KB in labelled sections (`S1`, `S3.1` and so on), then recent chat. The fixed part goes first so it can be cached. The model returns JSON: `answer`, `section_ids`, `answerable`.
+3. **Check:** code confirms that every cited section ID exists. With no valid citation, or `answerable: false`, the user gets "That's not in the knowledge base", with the Alumnx contact details.
+4. **Small talk** gets a short reply that makes no claims about Alumnx. **Off-topic** gets a polite redirect.
+
+**[call]** An ID check proves the section exists, not that it supports the answer. The model will also return a short exact quote, and code will check that the quote appears in the cited section. It is a cheap string comparison that catches more invented answers.
+
+### Resume and jobs
+1. Accept PDF or DOCX up to 5 MB. Check the real file type, extract the text in memory, and never write the file to disk.
+2. Remove email addresses, phone numbers and links before any model sees the text.
+3. Extract skills, years of experience, roles and qualifications as JSON. Store only this. **[call]** This is a fifth logged stage, `resume_extract`.
+4. Call `search_jobs_by_resume` once and `search_jobs_by_keyword` for the top 2 or 3 role or skill terms. Merge and remove duplicates. If the resume tool accepts text, send the extracted profile, not the full resume.
+5. Re-rank with one model call: a score, the matching skills, any gap, and a one-line reason. Code checks that every returned job came from the MCP results, and takes titles and links from there, never from the model.
+6. Show the top 5 as cards. If nothing fits well, say so.
+7. A typed job search works without a resume and uses the keyword tool only.
+
+The MCP client has a hard-coded allow-list of the two search tools. Any other tool name raises an error, and a test proves `post_job` is refused.
+
+### Feedback and sentiment
+- **Human:** Happy, Neutral or Not happy, on each reply.
+- **AI:** for conversations with no human feedback, a background job judges sentiment from the chat. **[call]** It runs after 10 quiet minutes, and when the dashboard opens if any chats are still unscored.
+- They are stored in separate tables and shown in separate charts labelled "Human provided" and "AI evaluated". They are never added together.
+
+### Dashboard
+Question categories, human feedback, AI sentiment, tokens and cost by stage, a conversation list with a detail view (messages, tokens and cost per query), and the latest eval results.
+
+**[call]** It sits behind a passcode, because it shows other people's chats. The passcode goes in the submission form.
+
+### Model use
+One interface, `complete(stage, messages, schema)`, with Gemini and Groq versions behind it. The primary and fallback are environment settings.
+
+- **Gemini `gemini-helium`, prepaid, is the primary** for every stage and for evals. About $5 is added on 31 Dec.
+- **Groq is the fallback:** `gpt-oss-20b` for `classify` and `sentiment`, `gpt-oss-120b` for the rest. Its free limits cover only about 26 uncached answers a day, so it is a backup, not a second main provider.
+- On a rate limit, retry once and then use the other provider. If no model is available, reply with the closest KB section word for word and its source, chosen by keyword match, and show jobs in portal order.
+- Contact details are removed from resumes before any model sees them.
+- Cost is estimated from each provider's list price, even when the call was free, and labelled as an estimate.
+
+### Protecting the daily allowance
+- A quota guard counts every model call and its tokens, including retries, against each provider's real daily and per-minute limits before the call is made.
+- When a model nears its limit, calls move to the other provider. Each switch is logged and shown on the dashboard.
+- There is one per-browser limit: 20 messages every 10 minutes.
+- Development, evals and the live app share one Gemini project.
+- If the prepaid balance runs out, calls fall back to Groq, and then to the closest-section reply.
+
+### Data (Postgres)
+`conversations`, `messages`, `llm_calls` (stage, model, input, cached and output tokens, cost, latency), `feedback`, `sentiment`, `resume_profiles` (extracted fields only), `job_results`, `eval_runs`, `provider_events` (each switch between providers).
+
+### Security
+- MCP link and keys only in environment variables. `.env` is ignored by git, and a secret scan runs before each push.
+- The MCP link contains a personal token, so it is stripped from logs and error messages.
+- KB, resume and job text are treated as data, not instructions.
+- Per-browser message limits and the quota guard protect the allowance.
+
+### Hosting
+FastAPI serves the built React app from one container on Railway Hobby, with Railway Postgres in the same project.
+
+## Checks
+
+- **KB eval:** 30 questions: 20 answerable, 7 unanswerable, 3 tricky (the 5-week quote, a follow-up that needs context, an instruction to ignore the rules). Scored on correct facts, correct section and correct refusal. The model used is recorded with the results.
+- **Job-match check:** 3 made-up resumes, comparing our top 5 with the raw MCP order.
+- **Unit tests:** citation check, `post_job` refusal, resume clean-up, cost calculation.
+- Evals run on Gemini, the same model as the live app, with fallback turned off.
+
+## Schedule
+
+| Day | Done when |
+|---|---|
+| 31 Dec | Architecture form submitted. Chat, KB answers and token log live. MCP connection tried once. |
+| 1 Jan | Resume upload, job search and re-ranking live. |
+| 2 Jan | Dashboard, feedback, sentiment and evals live. |
+| 3 Jan | Polish, README, video. Submitted by evening. |
+
+If time runs short, cut in this order: eval results on the dashboard (keep them in the README), charts over time, typing indicator. Never cut a must-have scope.
+
+## Hosting decision
+
+**Host.** Render's free service sleeps after 15 idle minutes and takes about a minute to wake. Railway's free plan also sleeps.
+- **Chosen: Railway Hobby, $5 a month minimum.** Always on, with Postgres alongside.
+- **Not chosen:** Render free plus an outside service that pings it so it stays awake, with Postgres on another free host. More pieces, and a missed ping means a one-minute wait for a judge.

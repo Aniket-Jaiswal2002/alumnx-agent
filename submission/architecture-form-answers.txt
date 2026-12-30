@@ -1,0 +1,72 @@
+=== YOUR AGENT (What your agent does to solve the problem statement) ===
+
+People who come to Alumnx AI Labs usually want to know two things: "Is this program right for me?" and "Which jobs fit me?" My agent answers both in one WhatsApp-style web chat.
+
+1. It answers questions about Alumnx. Answers come only from the Knowledge Base, and each one names the section it came from. If the answer isn't there, the agent says so instead of guessing.
+
+2. It finds jobs that fit a resume. The user uploads a PDF or Word resume in the chat. The agent picks out their skills and experience, searches Alumnx Jobs, puts the best matches first, and adds one line on why each job fits, with its link.
+
+3. It remembers. Users can come back later and carry on an earlier conversation.
+
+4. It shows Alumnx how it is doing. A dashboard shows what people ask, how satisfied they are, and what each conversation costs in tokens and money. Feedback given by users is kept separate from sentiment judged by AI.
+
+Resumes are private: the file is not kept. Only the extracted skills, experience and qualifications are saved.
+
+
+=== ARCHITECTURE (The process flow and how the main pieces connect) ===
+
+The uploaded flowchart shows the full picture.
+
+MAIN FLOW
+User -> WhatsApp-style chat (React) -> FastAPI backend -> Classify the message -> one of the routes below -> Reply in chat -> Saved in Postgres -> Dashboard
+
+ROUTE A: QUESTION ABOUT ALUMNX
+Build the prompt (rules + full Knowledge Base in labelled sections + recent chat)
+-> Model answers and cites section IDs
+-> Code checks that the cited sections exist
+-> Yes: send the answer with its source
+-> No: say "That's not in the knowledge base"
+
+ROUTE B: RESUME OR JOB SEARCH
+Read the PDF or Word file, remove contact details, discard the file
+-> Extract skills, experience and qualifications
+-> Search Alumnx Jobs through MCP (by resume and by keyword)
+-> Merge the results and re-rank them against the profile
+-> Show job cards with the link and one line on why each job matches
+(A typed job search skips the resume steps.)
+
+ROUTE C: GREETINGS AND SMALL TALK
+Short, friendly reply
+
+AFTER EACH REPLY
+- The user can tap Happy, Neutral or Not happy.
+- If they don't, a model judges the likely sentiment from the conversation. This is stored and shown separately from human feedback.
+- Tokens and estimated cost are saved for every model call, so the dashboard can show them by stage, by question and by conversation.
+
+KEY DECISIONS
+- No vector database. The Knowledge Base is only about 4,700 words, so the model can read all of it each time. That removes the risk of a search step missing the right passage.
+- A fixed flow, not a free-running agent. It is easier to test, cheaper to run, and predictable.
+- The backend can call only the two job search tools. post_job is blocked in code.
+- I will test the agent with 30 questions, including some the Knowledge Base cannot answer, and publish the results.
+
+
+=== YOUR TOOLS (The APIs, models and services your agent uses) ===
+
+Models
+- Google Gemini API: the main model
+- Groq API (open GPT-OSS models): automatic backup if Gemini is unavailable or near its limit
+- Both sit behind one common interface, so changing models is a setting, not a rewrite
+
+Job search
+- Alumnx Jobs MCP server, called from my own backend with the Python MCP client
+- Tools used: search_jobs_by_resume and search_jobs_by_keyword only
+
+Application
+- Backend: Python, FastAPI
+- Frontend: React (Vite), WhatsApp-style chat and analytics dashboard
+- Database: hosted Postgres for conversations, feedback, sentiment, tokens and cost
+- Resume reading: PDF and Word text extraction in Python
+- Deployment: one Docker container on an always-on host
+
+Security
+- API keys and my MCP link are kept only in environment variables
