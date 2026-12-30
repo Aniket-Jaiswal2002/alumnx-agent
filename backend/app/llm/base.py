@@ -1,0 +1,54 @@
+from typing import NamedTuple, Protocol
+
+from pydantic import BaseModel, ConfigDict
+
+MAX_OUTPUT_TOKENS = 900
+TIMEOUT_SECONDS = 25
+
+
+class Out(BaseModel):
+    """Base for model outputs. Strict schemas need every field required and nothing extra."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Usage(NamedTuple):
+    input_tokens: int = 0  # includes cached_tokens
+    cached_tokens: int = 0
+    output_tokens: int = 0
+
+
+class Completion(NamedTuple):
+    value: BaseModel
+    usage: Usage
+    remaining_requests: int | None = None
+
+
+class RateLimited(Exception):
+    pass
+
+
+class ProviderError(Exception):
+    def __init__(self, message: str, retry: bool = True):
+        super().__init__(message)
+        self.retry = retry
+
+
+class BadOutput(Exception):
+    """The model replied, and was paid for, but the reply doesn't match the schema."""
+
+    def __init__(self, usage: Usage):
+        super().__init__("Model output did not match the schema")
+        self.usage = usage
+
+
+class LLMUnavailable(Exception):
+    pass
+
+
+class Provider(Protocol):
+    name: str
+
+    def model_for(self, stage: str) -> str: ...
+
+    async def complete(self, model: str, messages: list[dict], schema: type[BaseModel]) -> Completion: ...

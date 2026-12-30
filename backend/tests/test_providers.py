@@ -1,0 +1,105 @@
+"""Each provider's real SDK talks to a local server, so the request and response formats are exercised."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from app.llm.base import BadOutput, Out, ProviderError, RateLimited, Usage
+from app.llm.gemini import Gemini
+from app.llm.groq import Groq
+
+
+class Word(Out):
+    word: str
+
+
+HISTORY = [
+    {"role": "system", "content": "rules"},
+    {"role": "user", "content": "one"},
+    {"role": "assistant", "content": "two"},
+    {"role": "user", "content": "three"},
+]
+
+
+@pytest.fixture
+def server():
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            srv.seen.append((self.path, json.loads(self.rfile.read(int(self.headers["content-length"])))))
+            status, headers, body = srv.reply
+            data = json.dumps(body).encode()
+            self.send_response(status)
+            for k, v in {"content-type": "application/json", "content-length": str(len(data)), **headers}.items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Handler)
+    srv.seen, srv.url = [], f"http://127.0.0.1:{srv.server_port}"
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield srv
+    srv.shutdown()
+
+
+def groq_reply(content, **headers):
+    return 200, headers, {
+        "id": "x", "object": "chat.completion", "created": 1, "model": "openai/gpt-oss-120b",
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+        "usage": {"prompt_tokens": 90, "completion_tokens": 12, "total_tokens": 102,
+                  "prompt_tokens_details": {"cached_tokens": 64}},
+    }
+
+
+def gemini_reply(text):
+    return 200, {}, {
+        "id": "x", "object": "interaction", "model": "gemini-helium", "status": "completed",
+        "created": "2026-12-31T00:00:00Z", "updated": "2026-12-31T00:00:00Z",
+        "steps": [{"type": "model_output", "content": [{"type": "text", "text": text}]}],
+        "usage": {"total_input_tokens": 90, "total_cached_tokens": 64, "total_output_tokens": 12,
+                  "total_thought_tokens": 30, "total_tokens": 132},
+    }
+
+
+async def test_groq_request_and_usage(server):
+    server.reply = groq_reply('{"word": "hi"}', **{"x-ratelimit-remaining-requests": "42"})
+    done = await Groq("key", base_url=server.url).complete("openai/gpt-oss-120b", HISTORY, Word)
+    assert done.value.word == "hi"
+    assert done.usage == Usage(90, 64, 12)
+    assert done.remaining_requests == 42
+    [(_, body)] = server.seen
+    assert body["messages"] == HISTORY
+    assert body["response_format"]["json_schema"]["strict"] is True
+    assert body["response_format"]["json_schema"]["schema"]["additionalProperties"] is False
+
+
+async def test_gemini_request_and_usage(server):
+    server.reply = gemini_reply('{"word": "hi"}')
+    done = await Gemini("key", base_url=server.url).complete("gemini-helium", HISTORY, Word)
+    assert done.value.word == "hi"
+    assert done.usage == Usage(90, 64, 42)  # thinking tokens are billed as output
+    [(_, body)] = server.seen
+    assert body["store"] is False  # nothing kept on Google's side
+    assert body["system_instruction"] == "rules"
+    assert [s["type"] for s in body["input"]] == ["user_input", "model_output", "user_input"]
+    assert body["response_format"]["mime_type"] == "application/json"
+
+
+@pytest.mark.parametrize("make, reply", [(Groq, groq_reply), (Gemini, gemini_reply)])
+async def test_errors_are_translated_and_not_retried_by_the_sdk(server, make, reply):
+    provider = make("key", base_url=server.url)
+    for status, error, retry in [(429, RateLimited, None), (500, ProviderError, True), (401, ProviderError, False)]:
+        server.seen.clear()
+        server.reply = (status, {}, {"error": {"message": "no", "code": status, "status": "X"}})
+        with pytest.raises(error) as e:
+            await provider.complete(provider.model_for("answer"), HISTORY, Word)
+        assert len(server.seen) == 1
+        if retry is not None:
+            assert e.value.retry is retry
+    server.reply = reply('{"nope": 1}')
+    with pytest.raises(BadOutput) as e:
+        await provider.complete(provider.model_for("answer"), HISTORY, Word)
+    assert e.value.usage.input_tokens == 90
