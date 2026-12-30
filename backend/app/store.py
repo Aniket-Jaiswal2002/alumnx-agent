@@ -1,0 +1,101 @@
+"""Saved conversations. Every read and write is limited to the browser that owns the conversation."""
+from uuid import UUID
+
+import asyncpg
+
+from .chat import Reply
+
+TITLE_CHARS = 40
+
+MESSAGES = """
+select m.id, m.role, m.content, m.kind, m.category, m.meta, m.created_at, f.value as feedback,
+       coalesce(u.tokens, 0)::int as tokens, coalesce(u.cost, 0)::float as cost_usd
+from messages m
+left join feedback f on f.message_id = m.id
+left join lateral (
+  select sum(input_tokens + output_tokens) as tokens, sum(cost_usd) as cost
+  from llm_calls where message_id = (m.meta ->> 'question_id')::uuid
+) u on true
+"""
+
+
+def _message(row: asyncpg.Record) -> dict:
+    message = {
+        "id": str(row["id"]), "role": row["role"], "content": row["content"], "created_at": row["created_at"].isoformat(),
+    }
+    if row["role"] == "assistant":
+        message |= {
+            "kind": row["kind"], "category": row["category"], "feedback": row["feedback"],
+            "sources": row["meta"].get("sources", []), "jobs": row["meta"].get("jobs", []),
+            "usage": {"tokens": row["tokens"], "cost_usd": row["cost_usd"]},
+        }
+    return message
+
+
+class Store:
+    def __init__(self, pool: asyncpg.Pool):
+        self._pool = pool
+
+    async def create(self, browser_id: UUID) -> UUID:
+        return await self._pool.fetchval("insert into conversations (browser_id) values ($1) returning id", browser_id)
+
+    async def conversations(self, browser_id: UUID) -> list[dict]:
+        rows = await self._pool.fetch(
+            "select id, title, updated_at from conversations c where browser_id = $1 "
+            "and exists (select 1 from messages where conversation_id = c.id) order by updated_at desc limit 100",
+            browser_id,
+        )
+        return [{"id": str(r["id"]), "title": r["title"], "updated_at": r["updated_at"].isoformat()} for r in rows]
+
+    async def owns(self, browser_id: UUID, conversation_id: UUID) -> bool:
+        return await self._pool.fetchval(
+            "select exists (select 1 from conversations where id = $1 and browser_id = $2)", conversation_id, browser_id
+        )
+
+    async def get(self, conversation_id: UUID) -> dict:
+        title = await self._pool.fetchval("select title from conversations where id = $1", conversation_id)
+        rows = await self._pool.fetch(MESSAGES + "where m.conversation_id = $1 order by m.created_at", conversation_id)
+        messages = [_message(r) for r in rows]
+        used = [m["usage"] for m in messages if "usage" in m]
+        return {
+            "id": str(conversation_id), "title": title, "messages": messages,
+            "usage": {"tokens": sum(u["tokens"] for u in used), "cost_usd": sum(u["cost_usd"] for u in used)},
+        }
+
+    async def recent(self, conversation_id: UUID, limit: int) -> list[dict]:
+        rows = await self._pool.fetch(
+            "select role, content from messages where conversation_id = $1 and kind is distinct from 'error' "
+            "order by created_at desc limit $2", conversation_id, limit,
+        )
+        return [dict(r) for r in reversed(rows)]
+
+    async def sent_since(self, browser_id: UUID, minutes: int) -> int:
+        return await self._pool.fetchval(
+            "select count(*) from messages m join conversations c on c.id = m.conversation_id "
+            "where c.browser_id = $1 and m.role = 'user' and m.created_at > now() - make_interval(mins => $2)",
+            browser_id, minutes,
+        )
+
+    async def add_question(self, conversation_id: UUID, text: str) -> UUID:
+        title = " ".join(text.split())
+        if len(title) > TITLE_CHARS:
+            title = title[: TITLE_CHARS - 1].rstrip() + "…"
+        async with self._pool.acquire() as db, db.transaction():
+            await db.execute(
+                "update conversations set updated_at = now(), title = case when exists "
+                "(select 1 from messages where conversation_id = $1) then title else $2 end where id = $1",
+                conversation_id, title,
+            )
+            return await db.fetchval(
+                "insert into messages (conversation_id, role, content) values ($1, 'user', $2) returning id",
+                conversation_id, text,
+            )
+
+    async def add_reply(self, conversation_id: UUID, question_id: UUID, reply: Reply) -> dict:
+        meta = {"question_id": str(question_id)} | reply.model_dump(include={"sources", "jobs"})
+        id = await self._pool.fetchval(
+            "insert into messages (conversation_id, role, content, kind, category, meta) "
+            "values ($1, 'assistant', $2, $3, $4, $5) returning id",
+            conversation_id, reply.content, reply.kind, reply.category, meta,
+        )
+        return _message(await self._pool.fetchrow(MESSAGES + "where m.id = $1", id))

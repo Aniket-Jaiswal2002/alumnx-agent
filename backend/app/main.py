@@ -4,8 +4,13 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
+from .api import router
+from .chat import Chat
 from .config import Settings
 from .db import open_pool
+from .kb import load_sections
+from .services import build_llm
+from .store import Store
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "frontend" / "dist"
@@ -16,12 +21,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.pool = await open_pool(settings.database_url)
+        pool = await open_pool(settings.database_url)
+        app.state.pool, app.state.store = pool, Store(pool)
+        app.state.chat = Chat(build_llm(settings, pool), load_sections())
         yield
-        await app.state.pool.close()
+        await pool.close()
 
     app = FastAPI(title="Alumnx agent", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+    app.include_router(router)
 
     @app.get("/api/health")
     async def health():

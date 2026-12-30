@@ -21,8 +21,8 @@ create index if not exists messages_conversation on messages (conversation_id, c
 
 create table if not exists llm_calls (
   id uuid primary key default gen_random_uuid(),
-  conversation_id uuid references conversations on delete cascade,
-  message_id uuid references messages on delete cascade,
+  conversation_id uuid references conversations on delete set null,
+  message_id uuid references messages on delete set null,
   stage text not null,
   provider text not null,
   model text not null,
@@ -36,6 +36,7 @@ create table if not exists llm_calls (
 );
 create index if not exists llm_calls_model on llm_calls (model, created_at);
 create index if not exists llm_calls_conversation on llm_calls (conversation_id);
+create index if not exists llm_calls_message on llm_calls (message_id);
 
 create table if not exists provider_events (
   id uuid primary key default gen_random_uuid(),
