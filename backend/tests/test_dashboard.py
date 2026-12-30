@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app import dashboard
+from app.retrieval import Retriever
 from app.chat import Chat, Classification, KBAnswer
 from app.kb import load_sections
 from app.llm.base import Overloaded, ProviderError, Usage
@@ -10,7 +11,7 @@ from app.llm.client import LLM
 from app.llm.quota import Quota
 from conftest import FakeProvider, browser, fake_groq
 
-KB = Classification(route="kb", category="programs_fees", job_query="")
+KB = Classification(route="kb", category="programs_fees", search_query="")
 GOOD = KBAnswer(answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort")
 INVENTED = GOOD.model_copy(update={"answer": "Fifty leaders.", "quote": "limited to 50 leaders per cohort"})
 DOWN = ProviderError("down", retry=False)
@@ -30,12 +31,12 @@ async def judge(app):
         yield c
 
 
-async def talk(app, client, *turns):
+async def talk(app, client, *turns, search=False):
     """Each turn is (text, results for the first model, results for the second)."""
     chat_id = (await client.post("/api/conversations")).json()["id"]
     for text, first, second in turns:
         llm = LLM([FakeProvider(*first), fake_groq(*second)], Quota(app.state.pool, {}), retry_delay=0, round_delay=100)
-        app.state.chat = Chat(llm, load_sections())
+        app.state.chat = Chat(llm, load_sections(), Retriever(app.state.pool, llm) if search else None)
         await client.post(f"/api/conversations/{chat_id}/messages", json={"text": text})
     return chat_id
 
@@ -112,12 +113,13 @@ async def test_conversations_can_be_filtered_by_what_went_wrong(app, client, jud
 
 
 async def test_a_message_opens_into_its_full_trace(app, client, judge):
-    chat_id = await talk(app, client, ("How many?", [KB, Overloaded("x")], [(GOOD, Usage(7000, 6900, 90))]))
+    chat_id = await talk(app, client, ("How many leaders join?", [KB, Overloaded("x")], [(GOOD, Usage(7000, 6900, 90))]), search=True)
     found = (await judge.get(f"/api/dashboard/conversations/{chat_id}")).json()
     [m] = found["messages"]
-    assert (m["question"], m["reply"], m["route"], m["answered_by"]) == ("How many?", "Five leaders.", "kb", "model")
+    assert (m["question"], m["reply"], m["route"], m["answered_by"]) == ("How many leaders join?", "Five leaders.", "kb", "model")
     assert m["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals"}]
     assert (m["check"]["result"], m["check"]["reason"]) == ("passed", "quote_found")
+    assert m["search"]["by"] == "keywords only" and "S3.2" in [c["id"] for c in m["search"]["chunks"]]
     steps = [(s["type"], s["stage"], s.get("model") or s["to_model"], s.get("status") or s["reason"]) for s in m["steps"]]
     assert steps == [
         ("call", "classify", "gemini-helium", "ok"), ("call", "answer", "gemini-helium", "failed"),

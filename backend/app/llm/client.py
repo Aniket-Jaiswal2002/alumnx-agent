@@ -20,6 +20,7 @@ CALL_SECONDS = 20  # for one whole attempt
 SWITCH_SECONDS = 12  # the same, when another model is waiting to take over
 PAUSE_SECONDS = 60  # how long to skip a model that timed out
 LONG_WAIT_SECONDS = 90  # a provider asking for more than this has run out for the day
+EMBED_SECONDS = 5  # for the search. After this, keywords alone do it
 ROUND_SECONDS = 3  # wait before asking every model again
 PASSING = {"rate_limited", "minute_limit", "overloaded", "timeout"}  # reasons that may be gone in a few seconds
 
@@ -33,10 +34,12 @@ class LLM:
         self, providers: Sequence[Provider], quota: Quota, retry_delay: float = 1.0,
         call_seconds: float = CALL_SECONDS, pause_seconds: float = PAUSE_SECONDS,
         switch_seconds: float = SWITCH_SECONDS, round_delay: float = ROUND_SECONDS,
+        embedder=None,
     ):
         self.providers, self.quota, self._retry_delay = list(providers), quota, retry_delay
         self._call_seconds, self._pause_seconds = call_seconds, pause_seconds
         self._switch_seconds, self._round_delay = min(switch_seconds, call_seconds), round_delay
+        self.embedder = embedder
         self._paused_until: dict[str, float] = {}
         self._blocked_until: dict[str, float] = {}  # the provider itself said to wait this long
 
@@ -70,6 +73,45 @@ class LLM:
                 raise LLMUnavailable()
             first_round = False
             await asyncio.sleep(self._round_delay)
+
+    async def embed(
+        self, text: str, conversation_id: UUID | None = None, message_id: UUID | None = None, deadline: float = math.inf,
+    ) -> list[float] | None:
+        """The question as a vector, or None if that failed. The search then goes by keywords alone."""
+        if self.embedder is None:
+            return None
+        model, ends = self.embedder.model, min(deadline, time.monotonic() + EMBED_SECONDS)
+        reason = "error"
+        for attempt in range(ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(self._retry_delay / 2)
+            slot = await self.quota.reserve(
+                model, len(text) // 4 + 10, stage="embed", provider="gemini", conversation_id=conversation_id, message_id=message_id,
+            )
+            if slot.id is None:
+                reason = slot.reason
+                break
+            started, usage, status = time.monotonic(), Usage(), "failed"
+            try:
+                async with asyncio.timeout(max(0, ends - started)):
+                    vector, usage = await self.embedder.embed(text)
+                status = "ok"
+                return vector
+            except TimeoutError:
+                reason = "timeout"
+                break
+            except RateLimited:
+                reason = "rate_limited"
+            except Overloaded:
+                reason = "overloaded"
+            except Exception as e:  # the search still works without the vector
+                reason = "error"
+                log.warning("%s failed: %s", model, type(e).__name__)
+            finally:
+                await self.quota.settle(slot.id, usage, status, int((time.monotonic() - started) * 1000),
+                                        None if status == "ok" else reason)
+        await self.quota.record_switch("embed", model, "keyword search", reason, message_id)
+        return None
 
     def _fit(self, model: str, messages: list[dict]) -> list[dict]:
         """Drop the oldest history if the request could never fit the model's per-minute token limit."""

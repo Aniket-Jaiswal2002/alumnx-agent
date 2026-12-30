@@ -261,6 +261,16 @@ Fixed refusal: `That's not in the knowledge base, so I can't answer it reliably.
 
 ---
 
+## 30 December, late: search instead of the whole KB
+
+The organiser asked to send only the relevant parts. This replaces the whole-KB prompt in Tasks 2 and 4.
+
+- [x] `backend/app/retrieval.py`: chunks, pgvector table `kb_chunks`, hybrid search. `scripts/embed_kb.py` makes `kb/embeddings.json`.
+- [x] `evals/run_kb.py` records search hits, tokens and cost per question. `--full-kb` runs the old design to compare.
+- [x] `submission/architecture-flowchart-v2.png`.
+- The held-out score (14 of 15) belongs to the old design. The set is not rerun.
+- Neon needs nothing extra: the app runs `create extension if not exists vector` itself.
+
 ## 1 January: resume and jobs
 
 ### Changes after the 31 Dec review

@@ -11,6 +11,7 @@ from .config import Settings
 from .db import open_pool
 from .evals import sync_runs
 from .kb import load_sections
+from .retrieval import Retriever, sync_chunks
 from .services import build_llm
 from .store import Store
 
@@ -25,8 +26,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         pool = await open_pool(settings.database_url)
         await sync_runs(pool)
+        await sync_chunks(pool)
         app.state.pool, app.state.store = pool, Store(pool)
-        app.state.chat = Chat(build_llm(settings, pool), load_sections())
+        llm = build_llm(settings, pool)
+        app.state.chat = Chat(llm, load_sections(), Retriever(pool, llm))
         yield
         await pool.close()
 

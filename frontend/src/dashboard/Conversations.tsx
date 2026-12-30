@@ -1,4 +1,4 @@
-import { getTracedChats, getTraces, type Check, type Problem, type Step, type Trace } from '../api'
+import { getTracedChats, getTraces, type Check, type Problem, type Search, type Step, type Trace } from '../api'
 import { Badge, Loaded, useLoad } from './parts'
 import { CHECKS, REASONS, ROUTES, STAGES, count, model, say, seconds, usd, when } from './words'
 
@@ -24,6 +24,14 @@ function answeredBy(t: Trace) {
   if (t.answered_by === 'busy') return 'No model: asked the user to try again'
   if (t.answered_by === 'crashed') return 'Nothing: the reply failed'
   return 'A fixed reply, no model needed'
+}
+
+function Found({ search }: { search: Search }) {
+  const how = (c: Search['chunks'][number]) => {
+    const ranks = [c.vector_rank && `meaning #${c.vector_rank}`, c.keyword_rank && `keywords #${c.keyword_rank}`].filter(Boolean)
+    return ranks.join(', ') || 'opening of the section'
+  }
+  return <>{search.query && `“${search.query}”, `}by {search.by}{search.chunks.map((c) => <div key={c.id}>{c.id} {c.path} ({how(c)})</div>)}</>
 }
 
 function StepRow({ step, n }: { step: Step; n: number }) {
@@ -61,6 +69,7 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <dd>{switched.length === 0 ? 'None' : switched.map((s, i) => s.type === 'switch' && (
           <div key={i}>{model(s.from_model)} → {model(s.to_model!)}: {say(REASONS, s.reason)}</div>
         ))}</dd>
+        {t.search && <><dt>Search</dt><dd><Found search={t.search} /></dd></>}
         <dt>Source check</dt><dd><CheckResult check={t.check} /></dd>
         {t.check?.quote && <><dt>Quote</dt><dd>“{t.check.quote}”</dd></>}
         {t.check?.draft && <><dt>Blocked draft</dt><dd>{t.check.draft} <em>(never shown to the user)</em></dd></>}

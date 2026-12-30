@@ -90,3 +90,18 @@ create table if not exists eval_runs (
   results jsonb not null,
   created_at timestamptz not null default now()
 );
+
+create extension if not exists vector;
+
+-- 40 or so rows: comparing with every one is exact and takes about a millisecond, so there is no vector index.
+create table if not exists kb_chunks (
+  id text primary key,
+  section_id text not null,
+  path text not null,
+  content text not null,
+  embedding vector(768) not null,
+  version text not null,
+  search tsvector generated always as (
+    setweight(to_tsvector('english', path), 'A') || setweight(to_tsvector('english', content), 'C')
+  ) stored
+);

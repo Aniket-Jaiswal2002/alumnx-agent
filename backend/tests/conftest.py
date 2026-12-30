@@ -19,7 +19,7 @@ def settings():
 async def app(settings):
     app = create_app(settings)
     async with app.router.lifespan_context(app):
-        tables = await app.state.pool.fetch("select tablename from pg_tables where schemaname = 'public'")
+        tables = await app.state.pool.fetch("select tablename from pg_tables where schemaname = 'public' and tablename <> 'kb_chunks'")
         await app.state.pool.execute("truncate " + ", ".join(t["tablename"] for t in tables) + " cascade")
         yield app
 

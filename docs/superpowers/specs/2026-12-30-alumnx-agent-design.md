@@ -15,7 +15,7 @@ The aim is a top 2 finish. A small product that never breaks on the live link be
 - Job results are visibly better than the raw MCP results.
 - Every model call has a recorded token count and estimated cost.
 
-**Non-goals:** real WhatsApp, user accounts, a vector database, posting jobs, languages beyond what the model handles by itself.
+**Non-goals:** real WhatsApp, user accounts, posting jobs, languages beyond what the model handles by itself.
 
 **What would make it a failure:** a judge sees a rate-limit error, a slow first load, an invented fact, or a leaked key.
 
@@ -44,7 +44,8 @@ The main choices were already made. This records why, for the README.
 
 | Choice | Alternative | Why this one |
 |---|---|---|
-| Whole KB in the prompt | Vector search over chunks | The KB is about 4,700 words. Search adds a way to miss the right passage and saves little. Revisit if the KB grows about tenfold. |
+| Search: the best 4 KB chunks in the prompt (changed 30 Dec) | Whole KB in the prompt | Vijender asked for only the relevant parts, to save tokens. Measured on the same 30 questions; numbers are in the README. |
+| pgvector on the same Neon Postgres | A separate vector database | 44 chunks. One database to run, back up and secure, with vector and keyword search in one query. |
 | Fixed pipeline with a classifier | Free-running agent that picks its own tools | There are only a few routes. A fixed flow is easier to test, cheaper, and cannot reach `post_job`. |
 | One Docker deploy | Separate frontend and backend hosts | One URL, no cross-origin setup, one thing to keep running. |
 | Own re-ranking | Raw MCP results | The guide says unchanged results earn only basic marks. |
@@ -58,7 +59,7 @@ The main choices were already made. This records why, for the README.
 
 ### Message flow
 1. **Classify** the message: KB question, job search, small talk, or off-topic. KB questions also get a dashboard category: programs and fees, schedule and curriculum, founder and company, career advice, success stories, Talent Hunt, other.
-2. **KB question:** the prompt is the rules, then the whole KB in labelled sections (`S1`, `S3.1` and so on), then recent chat. The fixed part goes first so it can be cached. The model returns JSON: `answer`, `section_ids`, `answerable`.
+2. **KB question:** the sorting step also rewrites the question to stand on its own. It is embedded with `gemini-embedding-2`, and Postgres merges vector and keyword search by rank. The best 4 chunks go into the prompt after the rules, with the opening of any split section, then recent chat. If embedding fails, keywords alone do the search. The quote check runs against the chunks that were sent. The model returns JSON: `answer`, `section_ids`, `answerable`.
 3. **Check:** code confirms that every cited section ID exists. With no valid citation, or `answerable: false`, the user gets "That's not in the knowledge base", with the Alumnx contact details.
 4. **Small talk** gets a short reply that makes no claims about Alumnx. **Off-topic** gets a polite redirect.
 
@@ -79,6 +80,13 @@ The MCP client has a hard-coded allow-list of the two search tools. Any other to
 - **Human:** Happy, Neutral or Not happy, on each reply.
 - **AI:** for conversations with no human feedback, a background job judges sentiment from the chat. **[call]** It runs when the dashboard opens and after new messages, for chats that have been quiet for 10 minutes. There is no timer, so Neon can sleep.
 - They are stored in separate tables and shown in separate charts labelled "Human provided" and "AI evaluated". They are never added together.
+
+### Chunking
+- Split at the KB's numbered headings. A section over 1,200 characters is split again at its subheadings, which are listed in `retrieval.py` because the file doesn't mark them.
+- Tables are never cut, so a price stays with its plan. No overlap, because no chunk starts mid-thought.
+- Each chunk starts with its path, such as "Our programs and curriculum > AI FDE Accelerator > The two plans".
+- Result: 44 chunks, 163 tokens on average, 689 at most (the curriculum table).
+- Vectors are saved in `kb/embeddings.json` by `scripts/embed_kb.py`, so a deploy makes no embedding calls and runs exactly what was tested.
 
 ### Observability
 Custom, in our own Postgres. No outside tracing service, so chats and resume details stay with us. The organiser confirmed on 30 Dec that this is fine if it is good enough. Every reply stores its route, model, fallbacks and reasons, source check result and reason, cited section, and time, tokens and cost per stage. The dashboard opens conversation, then message, then trace, and counts blocked answers, fallbacks, timeouts and busy replies.
@@ -106,7 +114,7 @@ One interface, `complete(stage, messages, schema)`, with Gemini and Groq version
 - If the prepaid balance runs out, calls fall back to Groq, and then to the closest-section reply.
 
 ### Data (Postgres)
-`conversations`, `messages`, `llm_calls` (stage, model, input, cached and output tokens, cost, latency), `feedback`, `sentiment`, `resume_profiles` (extracted fields only), `job_results`, `eval_runs`, `provider_events` (each switch between providers).
+`conversations`, `messages`, `llm_calls` (stage, model, input, cached and output tokens, cost, latency), `feedback`, `sentiment`, `resume_profiles` (extracted fields only), `job_results`, `eval_runs`, `provider_events` (each switch between providers), `kb_chunks` (section path, text, 768-number vector, keyword index).
 
 ### Security
 - MCP link and keys only in environment variables. `.env` is ignored by git, and a secret scan runs before each push.

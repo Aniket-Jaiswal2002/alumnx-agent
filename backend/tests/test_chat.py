@@ -9,7 +9,7 @@ from app.llm.client import LLM
 from app.llm.quota import Quota
 from conftest import FakeProvider
 
-KB = Classification(route="kb", category="programs_fees", job_query="")
+KB = Classification(route="kb", category="programs_fees", search_query="")
 QUOTE = "limited to 5 leaders per cohort"
 GOOD = KBAnswer(answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote=QUOTE)
 DOWN = ProviderError("down", retry=False)
@@ -82,7 +82,7 @@ async def test_the_model_is_told_todays_date_outside_the_cached_part(pool):
 
 @pytest.mark.parametrize("route, kind", [("small_talk", "small_talk"), ("off_topic", "off_topic")])
 async def test_small_talk_and_off_topic_make_no_answer_call(pool, route, kind):
-    reply, provider = await ask(pool, "hello", Classification(route=route, category="other", job_query=""))
+    reply, provider = await ask(pool, "hello", Classification(route=route, category="other", search_query=""))
     assert reply.kind == kind and reply.content
     assert len(provider.calls) == 1
 
@@ -162,7 +162,7 @@ async def test_the_trace_shows_when_no_model_was_available(pool):
 
 
 async def test_fixed_replies_have_a_trace_without_a_check(pool):
-    reply, _ = await ask(pool, "hello", Classification(route="small_talk", category="other", job_query=""))
+    reply, _ = await ask(pool, "hello", Classification(route="small_talk", category="other", search_query=""))
     assert reply.trace["answered_by"] == "fixed_reply" and reply.trace["check"] is None
 
 

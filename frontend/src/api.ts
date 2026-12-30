@@ -64,9 +64,10 @@ export type Step =
     }
   | { type: 'switch'; stage: string; from_model: string; to_model: string | null; reason: string }
 export type Check = { result: 'passed' | 'blocked' | 'declined'; reason: string; quote: string; section_ids: string[]; draft: string | null }
+export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null }[] }
 export type Trace = Counts & {
   id: string; at: string; question: string; reply: string; kind: string; category: string | null; sources: Source[]
-  route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null
+  route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null; search?: Search | null
   ms: number | null; tokens: number; cost_usd: number; steps: Step[]
 }
 export type EvalResult = {
@@ -75,6 +76,8 @@ export type EvalResult = {
 export type EvalRun = {
   id: string; kind: string; model: string; total: number; passed: number; at: string
   unsupported: number | null; asked_again: number | null; median_ms: number | null; cost_usd: number | null; results?: EvalResult[]
+  per_query?: { input: number; cached: number; output: number; cost: number } | null
+  searched?: number | null; section_hits?: number | null; fact_hits?: number | null
 }
 
 /** The dashboard needs the passcode first. */

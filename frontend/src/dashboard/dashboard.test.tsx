@@ -15,15 +15,20 @@ const TRACE = {
   ...none, blocked: 1, fallbacks: 1, id: 'm1', at: CHAT.last, question: 'How many people join?', reply: "That's not in the knowledge base.", kind: 'refusal',
   category: 'other', sources: [], route: 'kb', sorted_by: 'model', answered_by: 'model', ms: 3100, tokens: 9000, cost_usd: 0.002,
   check: { result: 'blocked', reason: 'quote_not_found', quote: 'limited to 50 leaders', section_ids: ['S3.2'], draft: 'Fifty leaders.' },
+  search: { query: 'mentorship group size', by: 'keywords only', chunks: [
+    { id: 'S3.1#1', path: 'Our programs > Accelerator', vector_rank: null, keyword_rank: null },
+    { id: 'S3.1#5', path: 'Our programs > Accelerator > The two plans', vector_rank: 1, keyword_rank: 3 },
+  ] },
   steps: [
     { type: 'call', stage: 'answer', model: 'gemini-3.1-flash-lite', status: 'failed', error: 'timeout', ms: 12000, input_tokens: 7000, cached_tokens: 0, output_tokens: 0, cost_usd: 0.001 },
     { type: 'switch', stage: 'answer', from_model: 'gemini-3.1-flash-lite', to_model: 'openai/gpt-oss-120b', reason: 'timeout' },
     { type: 'call', stage: 'answer', model: 'openai/gpt-oss-120b', status: 'ok', error: null, ms: 500, input_tokens: 7000, cached_tokens: 6900, output_tokens: 90, cost_usd: 0.001 },
   ],
 }
-const RUN = { id: 'r2', kind: 'kb', model: 'gemini-3.1-flash-lite', total: 30, passed: 29, at: CHAT.last, unsupported: 0, asked_again: 2, median_ms: 4000, cost_usd: 0.04 }
+const RUN = { id: 'r2', kind: 'kb', per_query: { input: 1500, cached: 0, output: 300, cost: 0.0009 }, searched: 23, section_hits: 22, fact_hits: 21, model: 'gemini-3.1-flash-lite', total: 30, passed: 29, at: CHAT.last, unsupported: 0, asked_again: 2, median_ms: 4000, cost_usd: 0.04 }
 const EVALS = { runs: [
   { ...RUN, results: [{ id: 'a', type: 'answerable', question: 'What is week 4?', outcome: 'refused', problem: 'Refused, although the answer is there', answer: 'x', cited: [], check: TRACE.check }, { id: 'b', outcome: 'passed', question: 'Fine?' }] },
+  { ...RUN, id: 'f1', kind: 'kb_full', passed: 28, searched: 0, per_query: { input: 7000, cached: 0, output: 300, cost: 0.0022 }, results: [] },
   { ...RUN, id: 'r1', passed: 26, unsupported: 1 },
   { ...RUN, id: 'h1', kind: 'kb_held_out', total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
 ] }
@@ -102,10 +107,24 @@ test('accuracy shows the latest score, the failed questions and the history', as
   location.hash = '#accuracy'
   render(<DashboardPage />)
   expect(await screen.findByText('Dev set (used for tuning): 29/30. Held-out set (never tuned on): 14/15.')).toBeInTheDocument()
+  const designs = screen.getByRole('table', { name: 'Search against the whole knowledge base' })
+  expect(within(designs).getByRole('row', { name: /Best 4 parts/ })).toHaveTextContent('29 of 3022 of 231,500$0.0009')
+  expect(within(designs).getByRole('row', { name: /Whole knowledge base/ })).toHaveTextContent('28 of 30–7,000$0.0022')
   expect(screen.getAllByText('Failed questions (1)')).toHaveLength(2)
   expect(screen.getByRole('heading', { name: 'Is it ₹999?' })).toBeInTheDocument()
   expect(screen.getAllByText('Score history')).toHaveLength(1)
+  expect(screen.getByText(/Run once only, before the switch to search/)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'What is week 4?' })).toBeInTheDocument()
   expect(screen.queryByText('Fine?')).not.toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'Score of each run' })).getAllByRole('listitem').map((l) => l.querySelector('.cap')?.textContent)).toEqual(['26', '29'])
+})
+
+test('a trace lists what the search found and how', async () => {
+  location.hash = '#conversations//c1'
+  render(<DashboardPage />)
+  const traces = await screen.findByRole('region', { name: 'Traces' })
+  await within(traces).findByText('How many people join?')
+  expect(traces).toHaveTextContent('“mentorship group size”, by keywords only')
+  expect(traces).toHaveTextContent('S3.1#5 Our programs > Accelerator > The two plans (meaning #1, keywords #3)')
+  expect(traces).toHaveTextContent('S3.1#1 Our programs > Accelerator (opening of the section)')
 })

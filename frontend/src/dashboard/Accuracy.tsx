@@ -1,9 +1,28 @@
 import { getEvals, type EvalRun } from '../api'
 import { Badge, Columns, Loaded, useLoad } from './parts'
-import { CHECKS, OUTCOMES, model, say, seconds, usd, when } from './words'
+import { CHECKS, OUTCOMES, count, model, say, seconds, usd, when } from './words'
 
 const NAMES: Record<string, string> = { kb: 'Dev set (used for tuning)', kb_held_out: 'Held-out set (never tuned on)', jobs: 'Job match test' }
+const DESIGNS: Record<string, string> = { kb: 'Best 4 parts (live)', kb_full: 'Whole knowledge base (old design)' }
 const ORDER = Object.keys(NAMES)
+
+function Designs({ runs }: { runs: EvalRun[] }) {
+  const latest = Object.keys(DESIGNS).map((k) => runs.find((r) => r.kind === k)).filter((r) => r?.per_query)
+  if (latest.length < 2) return null
+  return (
+    <section className="card">
+      <h2 id="designs">Search against the whole knowledge base</h2>
+      <p className="note">The same 30 questions and model. Tokens and cost are for one typical question, all model calls together.</p>
+      <div className="scroll"><table aria-labelledby="designs">
+        <thead><tr><th>What the model sees</th><th>Score</th><th>Right section found</th><th>Tokens in</th><th>Est. cost</th></tr></thead>
+        <tbody>{latest.map((r) => (
+          <tr key={r!.id}><td>{DESIGNS[r!.kind]}</td><td>{r!.passed} of {r!.total}</td><td>{r!.searched ? `${r!.section_hits} of ${r!.searched}` : '–'}</td>
+            <td>{count(Math.round(r!.per_query!.input))}</td><td>{usd(r!.per_query!.cost)}</td></tr>
+        ))}</tbody>
+      </table></div>
+    </section>
+  )
+}
 
 function Kind({ runs }: { runs: EvalRun[] }) {
   const [latest] = runs
@@ -15,7 +34,7 @@ function Kind({ runs }: { runs: EvalRun[] }) {
         <div className="tile"><span>{NAMES[latest.kind] ?? latest.kind}</span><strong>{latest.passed} of {latest.total}</strong><small>{when(latest.at)} IST</small></div>
         <div className="tile"><span>Unsupported answers</span><strong>{latest.unsupported ?? '–'}</strong><small>claims the knowledge base doesn’t back</small></div>
         <div className="tile"><span>Typical reply time</span><strong>{seconds(latest.median_ms)}</strong><small>{latest.asked_again ? `${latest.asked_again} asked again after the model was busy` : 'every question answered first time'}</small></div>
-        <div className="tile"><span>Model tested</span><strong className="small">{model(latest.model)}</strong><small>no fallback, {usd(latest.cost_usd)} for the run{heldOut && '. Run once only'}</small></div>
+        <div className="tile"><span>Model tested</span><strong className="small">{model(latest.model)}</strong><small>no fallback, {usd(latest.cost_usd)} for the run{heldOut && '. Run once only, before the switch to search'}</small></div>
       </section>
       <section className="card">
         <h2>{failed.length ? `Failed questions (${failed.length})` : 'No failed questions'}</h2>
@@ -52,12 +71,13 @@ export default function Accuracy({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <Loaded state={state}>
       {({ runs }) => {
-        const kinds = [...new Set(runs.map((r) => r.kind))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))
+        const kinds = [...new Set(runs.map((r) => r.kind))].filter((k) => k !== 'kb_full').sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))
         if (kinds.length === 0) return <p className="note">No test runs yet.</p>
         const scores = kinds.map((k) => runs.find((r) => r.kind === k)!).map((r) => `${NAMES[r.kind] ?? r.kind}: ${r.passed}/${r.total}.`)
         return (
           <>
             <p className="scores">{scores.join(' ')}</p>
+            <Designs runs={runs} />
             {kinds.map((k) => <Kind key={k} runs={runs.filter((r) => r.kind === k)} />)}
           </>
         )

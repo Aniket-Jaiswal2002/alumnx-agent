@@ -3,9 +3,10 @@ import asyncpg
 
 from .config import Settings
 from .llm.client import LLM
-from .llm.gemini import LAST_RESORT_MODEL, Gemini
+from .llm.gemini import LAST_RESORT_MODEL, Gemini, GeminiEmbedder
 from .llm.groq import Groq
 from .llm.quota import Quota, limits_from
+from .retrieval import DIMENSIONS
 
 
 def build_llm(settings: Settings, pool: asyncpg.Pool, fallback: bool = True) -> LLM:
@@ -22,4 +23,5 @@ def build_llm(settings: Settings, pool: asyncpg.Pool, fallback: bool = True) -> 
             providers.append(make(key))
     if fallback and settings.gemini_api_key and "gemini" in names:
         providers.append(Gemini(settings.gemini_api_key, model=LAST_RESORT_MODEL))
-    return LLM(providers, Quota(pool, limits_from(settings.model_limits)))
+    embedder = GeminiEmbedder(settings.gemini_api_key, DIMENSIONS) if settings.gemini_api_key else None
+    return LLM(providers, Quota(pool, limits_from(settings.model_limits)), embedder=embedder)

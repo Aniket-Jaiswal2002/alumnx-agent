@@ -12,6 +12,7 @@ import asyncpg
 
 from .chat import Reply
 from .kb import KB_PATH, contains
+from .retrieval import EMBEDDINGS, Chunk
 
 ROOT = Path(__file__).resolve().parents[2]
 QUESTIONS = ROOT / "evals" / "kb_questions.json"
@@ -59,10 +60,26 @@ def score(question: dict, reply: Reply) -> tuple[Outcome, str]:
     return "passed", ""
 
 
+def search_hit(question: dict, trace: dict, chunks: dict[str, Chunk]) -> tuple[bool, bool] | None:
+    """Did a right section come back, and did the text that was sent hold every expected fact?
+
+    None if there is nothing to find or no search was made.
+    """
+    if not question["sections"] or not trace.get("search"):
+        return None
+    sent = [chunks[c["id"]] for c in trace["search"]["chunks"]]
+    text = _same_style("\n".join(c.text for c in sent))
+    facts = [[f] if isinstance(f, str) else f for f in question["must_include"]]
+    return (
+        any(c.section_id in question["sections"] for c in sent),
+        all(any(contains(text, _same_style(o)) for o in options) for options in facts),
+    )
+
+
 def answer_files() -> list[Path]:
     """Everything that can change an answer or its score."""
     app = ROOT / "backend" / "app"
-    return [KB_PATH, QUESTIONS, app / "chat.py", app / "kb.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
+    return [KB_PATH, EMBEDDINGS, QUESTIONS, app / "chat.py", app / "kb.py", app / "retrieval.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
 
 
 def fingerprint(files: Iterable[Path] | None = None) -> str:

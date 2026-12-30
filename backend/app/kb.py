@@ -101,16 +101,16 @@ def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quo
     return found, "quote_found_nearby" if found else "quote_not_found"
 
 
-def _words(text: str) -> list[str]:
-    words = (w.rstrip("s") if len(w) > 3 else w for w in re.findall(r"[a-z0-9]+", _plain(text)) if w not in STOPWORDS)
-    return [SYNONYMS.get(w, w) for w in words]
+def words(text: str) -> list[str]:
+    kept = (w.rstrip("s") if len(w) > 3 else w for w in re.findall(r"[a-z0-9]+", _plain(text)) if w not in STOPWORDS)
+    return [SYNONYMS.get(w, w) for w in kept]
 
 
 def closest_excerpt(sections: dict[str, Section], question: str) -> tuple[Section, str] | None:
     """Keyword match used only when no model is available: the best section, cut to the lines that match best."""
-    asked = set(_words(question))
-    titles = {id: set(_words(s.title)) for id, s in sections.items()}
-    texts = {id: Counter(_words(s.text)) for id, s in sections.items()}
+    asked = set(words(question))
+    titles = {id: set(words(s.title)) for id, s in sections.items()}
+    texts = {id: Counter(words(s.text)) for id, s in sections.items()}
     rarity = {w: log(1 + len(sections) / (1 + sum(w in t for t in texts.values()))) for w in asked}
 
     def score(id: str) -> float:
@@ -137,7 +137,7 @@ def _best_lines(text: str, weights: dict[str, float]) -> str:
         end, size = start, 0
         while end < len(lines) and (end == start or size + len(lines[end]) + 1 <= EXCERPT_CHARS):
             size, end = size + len(lines[end]) + 1, end + 1
-        found = set(_words("\n".join(lines[start:end])))
+        found = set(words("\n".join(lines[start:end])))
         value = sum(weight for w, weight in weights.items() if w in found)
         if value > best:
             best, chosen = value, (start, end)
