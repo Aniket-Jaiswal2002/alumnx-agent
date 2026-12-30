@@ -5,9 +5,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from app.llm.base import BadOutput, Out, ProviderError, RateLimited, Usage
+from app.llm.base import BadOutput, Out, Overloaded, ProviderError, RateLimited, Usage
 from app.llm.gemini import Gemini
 from app.llm.groq import Groq
+from app.services import build_llm
 
 
 class Word(Out):
@@ -91,7 +92,9 @@ async def test_gemini_request_and_usage(server):
 @pytest.mark.parametrize("make, reply", [(Groq, groq_reply), (Gemini, gemini_reply)])
 async def test_errors_are_translated_and_not_retried_by_the_sdk(server, make, reply):
     provider = make("key", base_url=server.url)
-    for status, error, retry in [(429, RateLimited, None), (500, ProviderError, True), (401, ProviderError, False)]:
+    for status, error, retry in [
+        (429, RateLimited, None), (500, ProviderError, True), (503, Overloaded, True), (401, ProviderError, False)
+    ]:
         server.seen.clear()
         server.reply = (status, {}, {"error": {"message": "no", "code": status, "status": "X"}})
         with pytest.raises(error) as e:
@@ -103,3 +106,22 @@ async def test_errors_are_translated_and_not_retried_by_the_sdk(server, make, re
     with pytest.raises(BadOutput) as e:
         await provider.complete(provider.model_for("answer"), HISTORY, Word)
     assert e.value.usage.input_tokens == 90
+
+
+def test_the_backup_gemini_model_sits_between_the_main_one_and_groq(settings):
+    keys = {"gemini_api_key": "a", "groq_api_key": "b"}
+    models = lambda s, **o: [p.model_for("answer") for p in build_llm(s, None, **o).providers]  # noqa: E731
+    both = settings.model_copy(update=keys)
+    assert models(both) == ["gemini-helium", "gemini-3.1-flash-lite", "openai/gpt-oss-120b"]
+    assert models(both, fallback=False) == ["gemini-helium"]  # evals measure one model
+    assert models(settings.model_copy(update={"groq_api_key": "b"})) == ["openai/gpt-oss-120b"]
+
+
+@pytest.mark.parametrize("make", [Groq, Gemini])
+async def test_the_wait_a_provider_asks_for_is_passed_on(server, make):
+    provider = make("key", base_url=server.url)
+    for header, seconds in [("63125", 63125), ("7.5", 7.5), ("soon", None)]:
+        server.reply = (429, {"retry-after": header}, {"error": {"message": "no", "code": 429, "status": "X"}})
+        with pytest.raises(RateLimited) as e:
+            await provider.complete(provider.model_for("answer"), HISTORY, Word)
+        assert e.value.retry_after == seconds

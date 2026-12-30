@@ -34,13 +34,17 @@ function ReplyBubble({ reply }: { reply: Reply }) {
   )
 }
 
-type Props = { messages: Message[]; pending: Pending | null; onRetry: () => void; children?: ReactNode }
+type Props = { messages: Message[]; pending: Pending | null; onRetry: () => void; onAskAgain: (text: string) => void; children?: ReactNode }
 
-export default function MessageList({ messages, pending, onRetry, children }: Props) {
+export default function MessageList({ messages, pending, onRetry, onAskAgain, children }: Props) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
   }, [messages, pending])
+
+  const last = messages.at(-1)
+  const question = messages.at(-2)
+  const askAgain = !pending && last?.role === 'assistant' && last.kind === 'error' && question?.role === 'user'
 
   return (
     <div className="messages" role="log" aria-label="Messages" tabIndex={0}>
@@ -53,6 +57,7 @@ export default function MessageList({ messages, pending, onRetry, children }: Pr
           </article>
         ),
       )}
+      {askAgain && <button className="again" onClick={() => onAskAgain(question.content)}>Ask again</button>}
       {pending && (
         <article className="bubble out">
           <p>{pending.text}</p>

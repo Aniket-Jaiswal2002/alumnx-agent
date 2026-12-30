@@ -267,6 +267,9 @@ These replace anything different in Tasks 1 to 6.
 - `closest_excerpt(sections, question) -> tuple[Section, str] | None` replaces `closest_section`. The extract is cut around the matching lines.
 - `check_citation` tolerates ID formats and outer quotation marks, also looks in a cited section's parent and children, and rejects quotes under 4 words unless they hold a figure or an address.
 - Each model attempt gets 20 s in total, all calls for one message share 40 s, and a provider that times out is skipped for 60 s. Pass the deadline on: `llm.complete(..., deadline=...)`. Timed-out calls keep their estimated input tokens in the log.
+- Gemini brings two models: `gemini-helium`, then `gemini-3.1-flash-lite` (0.25 / 0.025 / 1.50 per 1M). Order to be confirmed after the 10-question comparison. An attempt gets 12 s when another model is waiting, 20 s otherwise.
+- `complete(..., keep_trying=True)` asks every model again until the deadline when they were only busy. Answers use it; classification does not. A model that says to wait over 90 s is skipped until then.
+- When every model stays busy, the reply says so, and the screen shows an "Ask again" button.
 - Old history is dropped when a request could not fit a model's per-minute token limit.
 - Message sends carry a client-chosen `id`. Repeating an `id` returns the saved reply. Uploads (Task 9) must do the same.
 - The message limit is counted under a per-browser lock. Only `POST /api/conversations` sets the cookie.

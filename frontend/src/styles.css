@@ -59,6 +59,7 @@ a { color: var(--link); }
 @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
 
 .failed { align-self: flex-end; display: flex; align-items: center; gap: 10px; max-width: 86%; padding: 4px 4px 4px 12px; border-radius: 8px; background: var(--panel); color: var(--bad); font-size: 14px; }
+.again { align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); color: var(--accent); font-weight: 600; }
 .failed button { min-height: 36px; padding: 0 14px; border: 1px solid currentColor; border-radius: 18px; background: none; font-weight: 600; }
 .notice { align-self: center; padding: 8px 14px; border-radius: 8px; background: var(--panel); color: var(--bad); }
 

@@ -27,10 +27,10 @@ REFUSAL = (
     "support@alumnx.com or on WhatsApp at +91 99490 14298."
 )
 NO_MATCH = (
-    "I can't reach my AI model right now, and I couldn't find a closely matching section of the knowledge base. "
-    "Please try again in a few minutes."
+    "I'm getting more questions than my AI models can handle right now, so I can't give you a reliable answer yet. "
+    "Please ask again in about a minute. For anything urgent, write to support@alumnx.com or WhatsApp +91 99490 14298."
 )
-NO_MODEL_INTRO = "Here's the closest section of the knowledge base:"
+NO_MODEL_INTRO = "My AI models are busy right now, so here's the closest part of the knowledge base, word for word:"
 SMALL_TALK = (
     "Hi! I can answer questions about Alumnx AI Labs, such as programs, fees and the FDE Talent Hunt, "
     "and help you find jobs that fit your resume. What would you like to know?"
@@ -149,16 +149,19 @@ class Chat:
         today = datetime.now(IST).strftime("%A %d %B %Y")
         question = {"role": "user", "content": f"(Today is {today}.)\n\n{text}"}
         try:
-            found = await self._llm.complete("answer", [self._answer_system, *recent, question], KBAnswer, *ids)
+            found = await self._llm.complete("answer", [self._answer_system, *recent, question], KBAnswer, *ids, keep_trying=True)
         except LLMUnavailable:
-            return self._closest(text)
+            return self._closest(text, recent)
         cited = check_citation(self._sections, found.section_ids, found.quote)
         if not (found.answerable and found.answer.strip() and cited):
             return Reply(kind="refusal", content=REFUSAL)
         return Reply(kind="answer", content=found.answer.strip(), sources=[self._source(i) for i in cited])
 
-    def _closest(self, text: str) -> Reply:
+    def _closest(self, text: str, recent: list[dict]) -> Reply:
         found = closest_excerpt(self._sections, text)
+        asked_before = [m["content"] for m in recent if m["role"] == "user"]
+        if not found and asked_before:  # "And how much is it?" means little without the question before it
+            found = closest_excerpt(self._sections, f"{asked_before[-1]} {text}")
         if not found:
             return Reply(kind="error", content=NO_MATCH)
         section, excerpt = found

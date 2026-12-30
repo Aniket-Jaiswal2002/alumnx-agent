@@ -10,3 +10,4 @@ def test_cached_tokens_are_part_of_input_and_cheaper():
 
 def test_gemini_price():
     assert cost_usd("gemini-helium", Usage(7000, 0, 300)) == Decimal("0.01275")
+    assert cost_usd("gemini-3.1-flash-lite", Usage(7000, 0, 300)) == Decimal("0.0022")

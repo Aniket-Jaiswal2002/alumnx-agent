@@ -13,10 +13,10 @@ MIN_QUOTE_WORDS = 4
 EXCERPT_CHARS = 900
 STOPWORDS = set(
     "a about alumnx am an and any are as at be by can do does for from give have how i in is it me my next of on or our "
-    "please start tell that the their them there this to us was we what when where which who will with you your".split()
+    "please should start tell that the their them there this to us was we what when where which who will with you your".split()
 )
 
-SYNONYMS = {"cost": "fee", "price": "fee", "pricing": "fee", "charge": "fee", "teache": "teach", "taught": "teach", "instructor": "teach"}
+SYNONYMS = {"cost": "fee", "price": "fee", "pricing": "fee", "charge": "fee", "teache": "teach", "taught": "teach", "prepare": "preparation", "instructor": "teach"}
 
 
 class Section(NamedTuple):
@@ -50,20 +50,27 @@ def _contains(section: Section, needle: str) -> bool:
     return re.search(pattern, _plain(f"{section.title} {section.text}")) is not None
 
 
+def _proves_something(quote: str) -> bool:
+    """A short quote counts only if it holds a figure or an address."""
+    return len(quote.split()) >= MIN_QUOTE_WORDS or (len(quote) > 4 and re.search(r"[\d@]", quote) is not None)
+
+
 def check_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> list[str]:
-    """Return the sections that back the quote, or [] unless it really appears in a cited section, its parent or a child."""
-    needle = _plain(quote).strip(" \"'*•….")
-    # A short quote proves something only if it holds a figure or an address.
-    if len(needle.split()) < MIN_QUOTE_WORDS and not (len(needle) > 4 and re.search(r"[\d@]", needle)):
+    """Return the sections that back the quote, or [] unless it really appears in a cited section, its parent or a child.
+
+    A quote may join parts with "..." or "|". Then every part must appear in the same section.
+    """
+    parts = [p for part in re.split(r"\.{3,}|…|\|", _plain(quote)) if (p := part.strip(" \"'*•."))]
+    if not any(_proves_something(p) for p in parts):
         return []
     ids = dict.fromkeys("S" + m[0] for i in section_ids if (m := re.search(r"\d(\.\d)?", i)))
     cited = [sections[i] for i in ids if i in sections]
-    if any(_contains(s, needle) for s in cited):
+    if any(all(_contains(s, p) for p in parts) for s in cited):
         return [s.id for s in cited]
     related = [
         s for s in sections.values() if any(s.id.startswith(c.id + ".") or c.id.startswith(s.id + ".") for c in cited)
     ]
-    return [s.id for s in related if _contains(s, needle)][:1]
+    return [s.id for s in related if all(_contains(s, p) for p in parts)][:1]
 
 
 def _words(text: str) -> list[str]:
@@ -85,7 +92,10 @@ def closest_excerpt(sections: dict[str, Section], question: str) -> tuple[Sectio
         )
 
     best = max(sections, key=score)
-    if not asked & titles[best] and len(asked & texts[best].keys()) < 2:
+    matched = {w for w in asked if w in texts[best] or w in titles[best]}
+    if len(matched) < 2 and not asked & titles[best]:
+        return None
+    if sum(rarity[w] for w in matched) < sum(rarity.values()) / 2:  # most of the question is about something else
         return None
     beyond_title = {w: weight for w, weight in rarity.items() if w not in titles[best]}
     return sections[best], _best_lines(sections[best].text, beyond_title)

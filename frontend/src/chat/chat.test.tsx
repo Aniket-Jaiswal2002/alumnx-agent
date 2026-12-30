@@ -116,3 +116,19 @@ test('a reply that arrives after switching chats does not land in the wrong one'
   await waitFor(() => expect(screen.getByRole('button', { name: 'Who teaches the programs?' })).toBeEnabled())
   expect(screen.queryByText(ANSWER.content)).not.toBeInTheDocument()
 })
+
+test('when the models are busy, Ask again sends the question once more as a new message', async () => {
+  const busy = { ...ANSWER, id: 'a3', kind: 'error', content: 'Please ask again in about a minute.', sources: [] }
+  routes['POST /api/conversations/c1/messages'] = () => json(busy)
+  render(<ChatPage />)
+  await send('cost?')
+  const again = await screen.findByRole('button', { name: 'Ask again' })
+  routes['POST /api/conversations/c1/messages'] = () => json(ANSWER)
+  await userEvent.click(again)
+  await screen.findByText(ANSWER.content)
+  const ids = vi.mocked(fetch).mock.calls
+    .filter(([url]) => String(url).endsWith('/messages'))
+    .map(([, init]) => JSON.parse(String(init!.body)).id)
+  expect(ids[1]).not.toBe(ids[0]) // the same id would return the saved busy reply
+  expect(screen.queryByRole('button', { name: 'Ask again' })).not.toBeInTheDocument()
+})

@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.llm.base import BadOutput, LLMUnavailable, Out, ProviderError, RateLimited, Usage
+from app.llm.base import BadOutput, LLMUnavailable, Out, Overloaded, ProviderError, RateLimited, Usage
 from app.llm.client import LLM
 from app.llm.quota import Limit, Quota
 from conftest import FakeProvider, fake_groq
@@ -136,3 +136,82 @@ async def test_old_history_is_dropped_to_fit_a_small_per_minute_limit(pool):
     sent = p.calls[0]["messages"]
     assert sent[0] == messages[0] and sent[-1] == messages[-1]
     assert sent[1:-1] == messages[3:5]  # the newest two still fit
+
+
+LITE = "gemini-3.1-flash-lite"
+
+
+async def test_an_overloaded_model_is_left_at_once_for_the_next_one(pool):
+    first, second = FakeProvider(Overloaded("busy")), FakeProvider(Word(word="ok"), model=LITE)
+    assert (await llm(pool, first, second).complete("answer", MSG, Word)).word == "ok"
+    assert len(first.calls) == 1  # no second attempt while another model is waiting
+    [event] = await rows(pool, "provider_events")
+    assert (event["from_model"], event["to_model"], event["reason"]) == ("gemini-helium", LITE, "overloaded")
+
+
+async def test_a_timeout_pauses_only_that_model_not_the_provider(pool):
+    first, second = HangingProvider(), FakeProvider(Word(word="a"), model=LITE)
+    assert (await llm(pool, first, second, call_seconds=0.1).complete("answer", MSG, Word)).word == "a"
+
+
+async def test_a_hanging_model_is_given_less_time_when_another_can_answer(pool):
+    first, second = HangingProvider(), FakeProvider(Word(word="a"), model=LITE)
+    started = time.monotonic()
+    await llm(pool, first, second, call_seconds=10, switch_seconds=0.1).complete("answer", MSG, Word)
+    assert time.monotonic() - started < 1
+
+
+async def test_keep_trying_goes_round_again_when_every_model_is_busy(pool):
+    first = FakeProvider(Overloaded("busy"), Overloaded("busy"), Word(word="ok"))
+    second = FakeProvider(RateLimited(), RateLimited(), RateLimited(), RateLimited(), model=LITE)
+    model = llm(pool, first, second, round_delay=0.01)
+    found = await model.complete("answer", MSG, Word, deadline=time.monotonic() + 5, keep_trying=True)
+    assert found.word == "ok"
+    assert len(await rows(pool, "provider_events")) == 2  # one line per model, not one per round
+
+
+async def test_keep_trying_stops_at_the_deadline(pool):
+    p = FakeProvider(*[Overloaded("busy")] * 1000)
+    started = time.monotonic()
+    with pytest.raises(LLMUnavailable):
+        await llm(pool, p, round_delay=0.05).complete("answer", MSG, Word, deadline=started + 0.3, keep_trying=True)
+    assert 0.2 < time.monotonic() - started < 2
+
+
+async def test_keep_trying_does_not_wait_for_errors_that_will_not_pass(pool):
+    p = FakeProvider(ProviderError("bad key", retry=False))
+    with pytest.raises(LLMUnavailable):
+        await llm(pool, p).complete("answer", MSG, Word, deadline=time.monotonic() + 30, keep_trying=True)
+    assert len(p.calls) == 1
+
+
+async def test_keep_trying_asks_a_paused_model_again_when_nothing_else_is_free(pool):
+    class HangsOnce(HangingProvider):
+        async def complete(self, model, messages, schema):
+            if self.calls:
+                return await FakeProvider.complete(self, model, messages, schema)
+            return await super().complete(model, messages, schema)
+
+    first = HangsOnce(Word(word="ok"))
+    second = fake_groq(*[RateLimited()] * 10)
+    model = llm(pool, first, second, call_seconds=0.1, round_delay=0.01)
+    found = await model.complete("answer", MSG, Word, deadline=time.monotonic() + 5, keep_trying=True)
+    assert found.word == "ok"
+
+
+async def test_a_long_rate_limit_is_respected_instead_of_asking_again(pool):
+    first = FakeProvider(RateLimited(retry_after=63_000))
+    second = fake_groq(Word(word="a"), Word(word="b"))
+    model = llm(pool, first, second)
+    for _ in range(2):
+        await model.complete("answer", MSG, Word)
+    assert len(first.calls) == 1
+    assert [e["reason"] for e in await rows(pool, "provider_events")] == ["daily_limit", "daily_limit"]
+
+
+async def test_keep_trying_never_asks_a_model_that_is_blocked_for_hours(pool):
+    first = FakeProvider(RateLimited(retry_after=63_000))
+    second = fake_groq(RateLimited(), RateLimited(), Word(word="ok"))
+    model = llm(pool, first, second, round_delay=0.01)
+    found = await model.complete("answer", MSG, Word, deadline=time.monotonic() + 5, keep_trying=True)
+    assert found.word == "ok" and len(first.calls) == 1

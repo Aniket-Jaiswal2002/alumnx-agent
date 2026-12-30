@@ -1,7 +1,7 @@
 import groq
 from pydantic import BaseModel, ValidationError
 
-from .base import MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS, BadOutput, Completion, ProviderError, RateLimited, Usage
+from .base import MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS, BadOutput, Completion, Overloaded, ProviderError, RateLimited, Usage
 
 SMALL_STAGES = {"classify", "sentiment"}
 
@@ -30,8 +30,10 @@ class Groq:
             )
             reply = await raw.parse()
         except groq.RateLimitError as e:
-            raise RateLimited() from e
+            raise RateLimited(e.response.headers.get("retry-after")) from e
         except groq.APIStatusError as e:
+            if e.status_code == 503:
+                raise Overloaded("Groq is overloaded") from e
             # 413 means the prompt is larger than the per-minute token limit, so a retry cannot help.
             raise ProviderError(f"Groq returned {e.status_code}", retry=e.status_code >= 500) from e
         except groq.APIError as e:

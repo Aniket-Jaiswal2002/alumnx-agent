@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from .base import MAX_OUTPUT_TOKENS, BadOutput, LLMUnavailable, Provider, ProviderError, RateLimited, Usage
+from .base import MAX_OUTPUT_TOKENS, BadOutput, LLMUnavailable, Overloaded, Provider, ProviderError, RateLimited, Usage
 from .quota import Quota
 
 T = TypeVar("T", bound=BaseModel)
@@ -17,7 +17,11 @@ log = logging.getLogger(__name__)
 CHARS_PER_TOKEN = 4.4  # measured on the knowledge base
 ATTEMPTS = 2
 CALL_SECONDS = 20  # for one whole attempt
-PAUSE_SECONDS = 60  # how long to skip a provider that timed out
+SWITCH_SECONDS = 12  # the same, when another model is waiting to take over
+PAUSE_SECONDS = 60  # how long to skip a model that timed out
+LONG_WAIT_SECONDS = 90  # a provider asking for more than this has run out for the day
+ROUND_SECONDS = 3  # wait before asking every model again
+PASSING = {"rate_limited", "minute_limit", "overloaded", "timeout"}  # reasons that may be gone in a few seconds
 
 
 def estimate_tokens(messages: list[dict]) -> int:
@@ -28,26 +32,44 @@ class LLM:
     def __init__(
         self, providers: Sequence[Provider], quota: Quota, retry_delay: float = 1.0,
         call_seconds: float = CALL_SECONDS, pause_seconds: float = PAUSE_SECONDS,
+        switch_seconds: float = SWITCH_SECONDS, round_delay: float = ROUND_SECONDS,
     ):
-        self._providers, self.quota, self._retry_delay = list(providers), quota, retry_delay
+        self.providers, self.quota, self._retry_delay = list(providers), quota, retry_delay
         self._call_seconds, self._pause_seconds = call_seconds, pause_seconds
+        self._switch_seconds, self._round_delay = min(switch_seconds, call_seconds), round_delay
         self._paused_until: dict[str, float] = {}
+        self._blocked_until: dict[str, float] = {}  # the provider itself said to wait this long
 
     async def complete(
         self, stage: str, messages: list[dict], schema: type[T],
         conversation_id: UUID | None = None, message_id: UUID | None = None, deadline: float = math.inf,
+        keep_trying: bool = False,
     ) -> T:
-        """deadline is a time.monotonic() value. No attempt starts or runs past it."""
-        for i, provider in enumerate(self._providers):
-            model = provider.model_for(stage)
-            value, reason = await self._try(
-                provider, model, stage, messages, schema, conversation_id, message_id, deadline
-            )
-            if value is not None:
-                return value
-            backup = self._providers[i + 1].model_for(stage) if i + 1 < len(self._providers) else None
-            await self.quota.record_switch(stage, model, backup, reason)
-        raise LLMUnavailable()
+        """deadline is a time.monotonic() value. No attempt starts or runs past it.
+
+        keep_trying asks every model again until the deadline, as long as one of them was only busy.
+        """
+        first_round = True
+        while True:
+            reasons = set()
+            for i, provider in enumerate(self.providers):
+                model, backup = provider.model_for(stage), None
+                if i + 1 < len(self.providers):
+                    backup = self.providers[i + 1].model_for(stage)
+                seconds = self._switch_seconds if backup else self._call_seconds
+                value, reason = await self._try(
+                    provider, model, stage, messages, schema, conversation_id, message_id, deadline, seconds,
+                    skip_paused=first_round,  # later, a model that hung before is better than nothing
+                )
+                if value is not None:
+                    return value
+                reasons.add(reason)
+                if first_round:
+                    await self.quota.record_switch(stage, model, backup, reason)
+            if not (keep_trying and reasons & PASSING and time.monotonic() + self._round_delay < deadline):
+                raise LLMUnavailable()
+            first_round = False
+            await asyncio.sleep(self._round_delay)
 
     def _fit(self, model: str, messages: list[dict]) -> list[dict]:
         """Drop the oldest history if the request could never fit the model's per-minute token limit."""
@@ -56,16 +78,18 @@ class LLM:
             messages = [messages[0], *messages[2:]]
         return messages
 
-    async def _try(self, provider, model, stage, messages, schema, conversation_id, message_id, deadline):
-        """Return (value, None), or (None, reason) once this provider should be given up on."""
-        if time.monotonic() < self._paused_until.get(provider.name, 0):
+    async def _try(self, provider, model, stage, messages, schema, conversation_id, message_id, deadline, limit, skip_paused):
+        """Return (value, None), or (None, reason) once this model should be given up on."""
+        if time.monotonic() < self._blocked_until.get(model, 0):
+            return None, "daily_limit"
+        if skip_paused and time.monotonic() < self._paused_until.get(model, 0):
             return None, "timeout"
         messages = self._fit(model, messages)
         estimate, reason = estimate_tokens(messages), "error"
         for attempt in range(ATTEMPTS):
             if attempt:
                 await asyncio.sleep(self._retry_delay)
-            seconds = min(self._call_seconds, deadline - time.monotonic())
+            seconds = min(limit, deadline - time.monotonic())
             if seconds <= 0:
                 return None, "timeout"
             slot = await self.quota.reserve(
@@ -85,13 +109,18 @@ class LLM:
             except TimeoutError:
                 # The provider may still count and bill the call, so keep the estimate.
                 reason, retry, usage = "timeout", False, Usage(input_tokens=estimate)
-                if seconds == self._call_seconds:
-                    self._paused_until[provider.name] = time.monotonic() + self._pause_seconds
+                if seconds == limit:
+                    self._paused_until[model] = time.monotonic() + self._pause_seconds
                 log.warning("%s timed out on %s", model, stage)
-            except RateLimited:
+            except RateLimited as e:
                 reason = "rate_limited"
+                if e.retry_after and e.retry_after > LONG_WAIT_SECONDS:
+                    self._blocked_until[model] = time.monotonic() + e.retry_after
+                    reason, retry = "daily_limit", False
             except BadOutput as e:
                 reason, usage = "error", e.usage
+            except Overloaded:
+                reason, retry = "overloaded", False
             except ProviderError as e:
                 reason, retry = "error", e.retry
                 log.warning("%s failed on %s: %s", model, stage, e)

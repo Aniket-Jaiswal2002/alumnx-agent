@@ -4,7 +4,7 @@ import pytest
 
 from app.chat import NO_MATCH, NO_MODEL_INTRO, REFUSAL, Chat, Classification, KBAnswer
 from app.kb import load_sections
-from app.llm.base import ProviderError
+from app.llm.base import Overloaded, ProviderError
 from app.llm.client import LLM
 from app.llm.quota import Quota
 from conftest import FakeProvider
@@ -16,7 +16,7 @@ DOWN = ProviderError("down", retry=False)
 
 
 def chat(pool, provider):
-    return Chat(LLM([provider], Quota(pool, {}), retry_delay=0), load_sections())
+    return Chat(LLM([provider], Quota(pool, {}), retry_delay=0, round_delay=0), load_sections())
 
 
 async def ask(pool, text, *responses, history=()):
@@ -111,3 +111,22 @@ async def test_keyword_rules_choose_the_route_when_only_classify_fails(pool, tex
 async def test_a_question_about_the_jobs_board_or_job_guarantee_is_not_a_job_search(pool):
     reply, provider = await ask(pool, "Do you guarantee a job?", DOWN, GOOD)
     assert reply.kind == "answer" and len(provider.calls) == 2
+
+
+async def test_no_model_follow_up_uses_the_previous_question(pool):
+    history = [
+        {"role": "user", "content": "Tell me about the personalised mentorship for senior professionals"},
+        {"role": "assistant", "content": "It is one-on-one with Vijender."},
+    ]
+    reply, _ = await ask(pool, "And how do I do that?", DOWN, DOWN, history=history)
+    assert [s.id for s in reply.sources] == ["S3.2"]
+
+
+async def test_an_answer_waits_for_a_busy_model_instead_of_giving_up(pool):
+    reply, _ = await ask(pool, "How many people join the mentorship?", KB, Overloaded("busy"), GOOD)
+    assert reply.content == "Five leaders."
+
+
+async def test_sorting_does_not_wait_for_a_busy_model(pool):
+    reply, provider = await ask(pool, "hi", Overloaded("busy"), KB)
+    assert reply.kind == "small_talk" and len(provider.calls) == 1

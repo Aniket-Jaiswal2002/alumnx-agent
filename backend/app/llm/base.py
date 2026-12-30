@@ -25,13 +25,22 @@ class Completion(NamedTuple):
 
 
 class RateLimited(Exception):
-    pass
+    def __init__(self, retry_after: float | str | None = None):
+        super().__init__(f"Rate limited, retry after {retry_after}")
+        try:
+            self.retry_after = float(retry_after)
+        except (TypeError, ValueError):  # missing, or a date
+            self.retry_after = None
 
 
 class ProviderError(Exception):
     def __init__(self, message: str, retry: bool = True):
         super().__init__(message)
         self.retry = retry
+
+
+class Overloaded(ProviderError):
+    """The model is too busy right now. Another model is a better bet than an immediate retry."""
 
 
 class BadOutput(Exception):

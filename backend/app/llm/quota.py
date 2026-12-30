@@ -33,6 +33,7 @@ DEFAULT_LIMITS = {
     "openai/gpt-oss-120b": GROQ_FREE,
     "openai/gpt-oss-20b": GROQ_FREE,
     "gemini-helium": Limit(window="pacific_day", count_cached=True),
+    "gemini-3.1-flash-lite": Limit(window="pacific_day", count_cached=True),
 }
 
 

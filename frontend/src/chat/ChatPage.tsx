@@ -93,7 +93,7 @@ export default function ChatPage() {
             <p>{waiting ? 'typing…' : 'Programs, careers and jobs'}</p>
           </div>
         </header>
-        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id)}>
+        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id)} onAskAgain={(text) => send(text)}>
           {empty && (
             <section className="welcome">
               <h2>Ask me about Alumnx AI Labs</h2>

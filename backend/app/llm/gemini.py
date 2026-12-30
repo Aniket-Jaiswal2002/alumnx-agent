@@ -4,22 +4,24 @@ from google.genai import _interactions_errors as errors
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 
-from .base import MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS, BadOutput, Completion, ProviderError, RateLimited, Usage
+from .base import MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS, BadOutput, Completion, Overloaded, ProviderError, RateLimited, Usage
 
+MODEL, BACKUP_MODEL = "gemini-helium", "gemini-3.1-flash-lite"
 STEP = {"user": "user_input", "assistant": "model_output"}
 
 
 class Gemini:
     name = "gemini"
 
-    def __init__(self, api_key: str, base_url: str | None = None):
+    def __init__(self, api_key: str, base_url: str | None = None, model: str = MODEL):
+        self._model = model
         options = types.HttpOptions(
             base_url=base_url, timeout=TIMEOUT_SECONDS * 1000, retry_options=types.HttpRetryOptions(attempts=1)
         )
         self._client = genai.Client(api_key=api_key, http_options=options)
 
     def model_for(self, stage: str) -> str:
-        return "gemini-helium"
+        return self._model
 
     async def complete(self, model: str, messages: list[dict], schema: type[BaseModel]) -> Completion:
         try:
@@ -40,8 +42,10 @@ class Gemini:
                 },
             )
         except errors.RateLimitError as e:
-            raise RateLimited() from e
+            raise RateLimited(e.response.headers.get("retry-after")) from e
         except errors.APIStatusError as e:
+            if e.status_code == 503:
+                raise Overloaded("Gemini is overloaded") from e
             raise ProviderError(f"Gemini returned {e.status_code}", retry=e.status_code >= 500) from e
         except (errors.APITimeoutError, httpx.TimeoutException) as e:
             raise ProviderError("Gemini timed out", retry=False) from e
