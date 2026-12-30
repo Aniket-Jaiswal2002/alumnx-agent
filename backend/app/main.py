@@ -1,0 +1,41 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+
+from .config import Settings
+from .db import open_pool
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB = ROOT / "frontend" / "dist"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.pool = await open_pool(settings.database_url)
+        yield
+        await app.state.pool.close()
+
+    app = FastAPI(title="Alumnx agent", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+
+    @app.get("/api/health")
+    async def health():
+        return {"status": "ok", "db": await app.state.pool.fetchval("select true")}
+
+    @app.get("/{path:path}")
+    async def web(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        file = (WEB / path).resolve()
+        if path and file.is_file() and file.is_relative_to(WEB):
+            return FileResponse(file)
+        if not (WEB / "index.html").is_file():
+            raise HTTPException(404, "The web app has not been built")
+        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+    return app

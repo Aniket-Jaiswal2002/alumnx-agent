@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+.venv
+.superpowers
+**/node_modules
+**/dist
+**/__pycache__
+docs
+submission
+backend/tests

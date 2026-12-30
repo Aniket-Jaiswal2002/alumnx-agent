@@ -1,0 +1,7 @@
+#!/bin/sh
+# Block a push if any commit contains a secret.
+if command -v gitleaks >/dev/null 2>&1; then
+  exec gitleaks git --redact --no-banner .
+fi
+root=$(git rev-parse --show-toplevel)
+MSYS_NO_PATHCONV=1 exec docker run --rm -v "$root:/repo" ghcr.io/gitleaks/gitleaks:latest git --redact --no-banner /repo
