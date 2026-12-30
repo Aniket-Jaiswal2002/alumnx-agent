@@ -25,6 +25,7 @@ const RUN = { id: 'r2', kind: 'kb', model: 'gemini-3.1-flash-lite', total: 30, p
 const EVALS = { runs: [
   { ...RUN, results: [{ id: 'a', type: 'answerable', question: 'What is week 4?', outcome: 'refused', problem: 'Refused, although the answer is there', answer: 'x', cited: [], check: TRACE.check }, { id: 'b', outcome: 'passed', question: 'Fine?' }] },
   { ...RUN, id: 'r1', passed: 26, unsupported: 1 },
+  { ...RUN, id: 'h1', kind: 'kb_held_out', total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
 ] }
 
 let signedIn: boolean
@@ -62,6 +63,7 @@ test('health shows cost, reply time, problems and the latest score at once', asy
   expect(totals).toHaveTextContent('$0.0160')
   expect(totals).toHaveTextContent('4.2 s')
   expect(await within(totals).findByText('29 of 30')).toBeInTheDocument()
+  expect(totals).toHaveTextContent('Dev set. Held-out set: 14 of 15')
   const problems = screen.getByRole('region', { name: 'Problems' })
   for (const label of ['Blocked answers1', 'Fallbacks2', 'Timeouts0', 'Busy replies0']) expect(problems).toHaveTextContent(label)
 })
@@ -99,7 +101,10 @@ test('an empty filter says so', async () => {
 test('accuracy shows the latest score, the failed questions and the history', async () => {
   location.hash = '#accuracy'
   render(<DashboardPage />)
-  expect(await screen.findByText('Failed questions (1)')).toBeInTheDocument()
+  expect(await screen.findByText('Dev set (used for tuning): 29/30. Held-out set (never tuned on): 14/15.')).toBeInTheDocument()
+  expect(screen.getAllByText('Failed questions (1)')).toHaveLength(2)
+  expect(screen.getByRole('heading', { name: 'Is it ₹999?' })).toBeInTheDocument()
+  expect(screen.getAllByText('Score history')).toHaveLength(1)
   expect(screen.getByRole('heading', { name: 'What is week 4?' })).toBeInTheDocument()
   expect(screen.queryByText('Fine?')).not.toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'Score of each run' })).getAllByRole('listitem').map((l) => l.querySelector('.cap')?.textContent)).toEqual(['26', '29'])

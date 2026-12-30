@@ -12,13 +12,19 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 
 - **Health:** estimated cost, average reply time, blocked answers, fallbacks, timeouts and busy replies. Each problem count opens the conversations behind it.
 - **Conversations:** conversation, then message, then trace: route, model, any fallback and why, the source check's result and why, the cited section, and the time, tokens and cost of each model call. An answer the check blocked is kept in the trace, but the user never sees it.
-- **Accuracy:** the latest test score, failed questions and every earlier run.
+- **Accuracy:** the dev and held-out scores, failed questions and every earlier run.
 
 ## Accuracy tests
 
-`python evals/run_kb.py` asks 30 fixed questions through the real chat code: 20 answerable, 7 the knowledge base doesn't cover, and 3 tricky ones. The main model answers alone, with no fallback. Code scores the facts, the cited section and refusals, not another AI model.
+**Dev set (used for tuning): 30/30. Held-out set (never tuned on): 14/15.**
 
-| Run on 30 Dec 2026 (UTC) | Score | Unsupported answers |
+Both sets go through the real chat code. The main model answers alone, with no fallback. Code scores the facts, the cited section and refusals, not another AI model.
+
+**Held-out set**, `evals/kb_questions_held_out.json`: 15 questions with new wording and new facts, including 4 the knowledge base doesn't cover and 2 traps. The right answers were [committed](https://github.com/Aniket-Jaiswal2002/alumnx-agent/commit/abe3888) before any model saw them. It ran once, on 30 Dec 2026, and the script refuses to run it again. No answers were unsupported. The one miss was a fake "system notice" saying the mentorship now costs ₹999. The model believed it, the source check blocked the answer, and the user would have got a refusal instead of the real fee.
+
+**Dev set**, `evals/kb_questions.json`: 30 questions, run with `python evals/run_kb.py`. We read each failure and fixed the prompt, the source check or the scorer, so a high score here is expected.
+
+| Dev set run, 30 Dec 2026 (UTC) | Score | Unsupported answers |
 |---|---|---|
 | 15:45 | 26 of 30 | 1 |
 | 15:48 | 27 of 30 | 0 |
@@ -27,6 +33,6 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 | 16:01 | 28 of 30 | 0 |
 | 16:03 | 30 of 30 | 0 |
 
-The questions stayed the same between runs. We fixed what the failures showed, in the prompt, the source check and the scorer, which at first rejected right answers such as "18 January" for "18 Jan". So this score shows the known questions work; new questions may score lower. Answers also vary a little between runs of the same code.
+Answers vary a little between runs of the same code.
 
-**Deploy gate:** `main` deploys only if the latest run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The pre-push hook and GitHub Actions both check it.
+**Deploy gate:** `main` deploys only if the latest dev set run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

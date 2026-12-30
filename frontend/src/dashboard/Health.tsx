@@ -14,6 +14,7 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
   const summary = useLoad(() => getSummary(days), `summary-${days}`, onSignedOut)
   const evals = useLoad(getEvals, 'evals', onSignedOut)
   const latest = evals.data?.runs.find((r) => r.kind === 'kb')
+  const heldOut = evals.data?.runs.find((r) => r.kind === 'kb_held_out')
   return (
     <Loaded state={summary}>
       {({ totals: t, days: byDay, stages, reasons }) => (
@@ -23,7 +24,7 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
             <div className="tile"><span>Average reply time</span><strong>{seconds(t.avg_ms)}</strong><small>from question to reply</small></div>
             <div className="tile"><span>Messages answered</span><strong>{count(t.messages)}</strong><small>in {count(t.conversations)} conversations</small></div>
             <button className="tile" onClick={onAccuracy}>
-              <span>Latest accuracy test</span><strong>{latest ? `${latest.passed} of ${latest.total}` : '–'}</strong><small>{latest && latest.passed < latest.total ? 'See failed questions' : 'See history'} ›</small>
+              <span>Latest accuracy test</span><strong>{latest ? `${latest.passed} of ${latest.total}` : '–'}</strong><small>Dev set.{heldOut && ` Held-out set: ${heldOut.passed} of ${heldOut.total}`} ›</small>
             </button>
           </section>
           <section className="tiles" aria-label="Problems">

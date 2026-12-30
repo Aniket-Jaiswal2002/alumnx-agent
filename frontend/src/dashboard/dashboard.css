@@ -9,6 +9,7 @@
 .dash header select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
 .dash main { display: grid; gap: 16px; max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
 .dash h2 { margin-bottom: 10px; font-size: 16px; font-weight: 600; }
+.dash .scores { font-size: 17px; font-weight: 600; }
 .dash .note { color: var(--muted); }
 .dash .card { min-width: 0; padding: 16px 18px; border-radius: 10px; background: var(--panel); }
 
