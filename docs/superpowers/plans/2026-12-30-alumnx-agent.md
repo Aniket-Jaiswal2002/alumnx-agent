@@ -367,7 +367,7 @@ These replace anything different in Tasks 1 to 6.
   - A conversation with any human feedback is never sent for scoring.
   - A quiet conversation is scored once, and again only after new messages.
   - A model failure leaves it unscored and does not raise.
-- [ ] Run them. Expected: FAIL. Implement, with a background loop every 5 minutes. Run them. Expected: PASS. Commit.
+- [ ] Run them. Expected: FAIL. Implement. No timer: score when the dashboard opens and after a new message, because a loop would keep Neon awake. Run them. Expected: PASS. Commit.
 
 ### Task 11: Finish the dashboard
 
