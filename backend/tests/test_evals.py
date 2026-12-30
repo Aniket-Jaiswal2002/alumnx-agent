@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 
 from app.chat import Reply
-from app.evals import QUESTIONS, fingerprint, gate, load_questions, score, sync_runs
+from app.evals import ROOT, fingerprint, gate, load_questions, score, sync_runs
 from app.kb import load_sections
 
 FEE = {
@@ -77,3 +77,14 @@ async def test_saved_runs_are_loaded_into_the_database_once(pool, tmp_path):
     await sync_runs(pool, tmp_path)
     [row] = await pool.fetch("select * from eval_runs where results ->> 'fingerprint' = $1 and model = 'm'", fingerprint())
     assert (row["kind"], row["total"], row["passed"], row["created_at"].isoformat()) == ("kb", 30, 29, "2026-12-30T10:00:00+00:00")
+
+
+def test_the_held_out_set_is_separate_and_never_opens_the_gate():
+    held_out, sections = load_questions(ROOT / "evals" / "kb_questions_held_out.json"), load_sections()
+    dev = load_questions()
+    assert len(held_out) == len({q["id"] for q in held_out}) == 15
+    assert sum(q["type"] == "unanswerable" and "trap" not in q for q in held_out) == 4
+    assert not {q["id"] for q in held_out} & {q["id"] for q in dev} and not {q["question"] for q in held_out} & {q["question"] for q in dev}
+    assert all(s in sections for q in held_out for s in q["sections"])
+    assert gate([run(passed=20), run(kind="kb_held_out", passed=15, total=15, created_at="2026-12-31T10:00:00+00:00")])
+    assert gate([run(), run(kind="kb_held_out", passed=0, total=15, created_at="2026-12-31T10:00:00+00:00")]) is None

@@ -1,6 +1,7 @@
-"""Ask the 30 knowledge base questions through the real chat code, score them and save the run.
+"""Ask the dev set of 30 knowledge base questions through the real chat code, score them and save the run.
 
 Run from the repo root:  .venv/Scripts/python evals/run_kb.py
+With --held-out it asks the 15 held-out questions instead. That works once: a set you can rerun is a set you can tune on.
 Only the main model answers, with no fallback, so a score always belongs to one model.
 """
 import asyncio
@@ -24,11 +25,16 @@ from app.kb import load_sections  # noqa: E402
 from app.services import build_llm  # noqa: E402
 
 AT_ONCE = 3
+HELD_OUT = ROOT / "evals" / "kb_questions_held_out.json"
 ROUNDS = 3  # a question the model was too busy for is asked again
 
 
-async def main() -> None:
-    settings, questions, started = Settings(), load_questions(), datetime.now(UTC)
+async def main(held_out: bool) -> None:
+    kind = "kb_held_out" if held_out else "kb"
+    if held_out and any(r["kind"] == kind for r in load_runs()):
+        sys.exit("The held-out set has already been run. Its score stands.")
+    settings, started = Settings(), datetime.now(UTC)
+    questions = load_questions(HELD_OUT) if held_out else load_questions()
     pool = await open_pool(settings.database_url)
     llm = build_llm(settings, pool, fallback=False)
     chat, slots, done, again = Chat(llm, load_sections()), asyncio.Semaphore(AT_ONCE), {}, set()
@@ -55,14 +61,14 @@ async def main() -> None:
     results = [done[q["id"]] for q in questions]
     count = lambda outcome: sum(r["outcome"] == outcome for r in results)  # noqa: E731
     run = {
-        "id": str(uuid4()), "kind": "kb", "model": llm.providers[0].model_for("answer"), "created_at": started.isoformat(),
+        "id": str(uuid4()), "kind": kind, "model": llm.providers[0].model_for("answer"), "created_at": started.isoformat(),
         "fingerprint": fingerprint(), "total": len(results), "passed": count("passed"), "unsupported": count("unsupported"),
         "no_reply": count("no_reply"), "median_ms": int(statistics.median(r["ms"] for r in results)), "cost_usd": cost,
         "asked_again": len(again),
         "results": results,
     }
     RESULTS.mkdir(exist_ok=True)
-    file = RESULTS / f"kb-{started:%Y-%m-%d-%H%M%S}.json"
+    file = RESULTS / f"{kind}-{started:%Y-%m-%d-%H%M%S}.json"
     file.write_text(json.dumps(run, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     await sync_runs(pool)
     await pool.close()
@@ -72,4 +78,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main("--held-out" in sys.argv[1:]))
