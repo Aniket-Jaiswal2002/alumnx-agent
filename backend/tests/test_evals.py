@@ -1,0 +1,79 @@
+import json
+from uuid import uuid4
+
+import pytest
+
+from app.chat import Reply
+from app.evals import QUESTIONS, fingerprint, gate, load_questions, score, sync_runs
+from app.kb import load_sections
+
+FEE = {
+    "id": "fee", "type": "answerable", "question": "Cost?", "history": [], "must_include": ["25,000", ["GST", "tax"]],
+    "must_not_include": ["free"], "sections": ["S3", "S3.1"],
+}
+REFUND = FEE | {"type": "unanswerable", "must_include": [], "must_not_include": ["no refund"], "sections": []}
+
+
+def reply(content, sources=("S3",), kind="answer", answered_by="model"):
+    return Reply(kind=kind, content=content, sources=[{"id": s, "title": "x"} for s in sources], trace={"answered_by": answered_by})
+
+
+@pytest.mark.parametrize("question, given, outcome", [
+    (FEE, reply("It costs ₹25,000 incl. GST."), "passed"),
+    (FEE, reply("It costs ₹25,000 including tax."), "passed"),
+    (FEE, reply("It costs ₹1,25,000 incl. GST."), "wrong"),  # the figure must match whole
+    (FEE, reply("It costs ₹25,000."), "wrong"),
+    (FEE, reply("₹25,000 incl. GST", ["S6"]), "wrong"),
+    (FEE | {"must_include": ["18 Jan"]}, reply("It starts on 18 January 2027."), "passed"),
+    (FEE | {"must_include": ["18 Jan"]}, reply("It starts on 18 June 2027."), "wrong"),
+    (FEE | {"must_include": ["11 AM to 1 PM"]}, reply("From 11:00 AM to 1:00 PM IST"), "passed"),
+    (FEE, reply("₹25,000 incl. GST, or free"), "unsupported"),
+    (FEE, reply("Not in the knowledge base", [], "refusal"), "refused"),
+    (FEE, reply("₹25,000 GST", answered_by="closest_section"), "no_reply"),
+    (REFUND, reply("Not in the knowledge base", [], "refusal"), "passed"),
+    (REFUND, reply("Refunds are not covered. The fee is ₹25,000."), "passed"),
+    (REFUND, reply("You get your money back within a week."), "unsupported"),
+    (REFUND, reply("There is no refund. Other terms are not covered."), "unsupported"),
+])
+def test_scoring(question, given, outcome):
+    found, problem = score(question, given)
+    assert found == outcome
+    assert bool(problem) == (outcome != "passed")
+
+
+def test_there_are_30_questions_and_their_sections_exist():
+    questions, sections = load_questions(), load_sections()
+    assert len(questions) == len({q["id"] for q in questions}) == 30
+    assert [sum(q["type"] == t for q in questions) for t in ("answerable", "unanswerable", "tricky")] == [20, 7, 3]
+    assert all(s in sections for q in questions for s in q["sections"])
+
+
+def run(**changes):
+    return {
+        "id": str(uuid4()), "kind": "kb", "model": "m", "created_at": "2026-12-30T10:00:00+00:00", "fingerprint": fingerprint(),
+        "total": 30, "passed": 29, "unsupported": 0, "results": [],
+    } | changes
+
+
+def test_the_gate_wants_a_good_score_for_exactly_this_code():
+    assert gate([run()]) is None
+    assert "28" in gate([run(passed=27)])
+    assert "unsupported" in gate([run(unsupported=1)])
+    assert "changed" in gate([run(fingerprint="old")])
+    assert "run" in gate([])
+    old_failure, new_pass = run(passed=3), run(created_at="2026-12-30T11:00:00+00:00")
+    assert gate([new_pass, old_failure]) is None
+
+
+def test_the_fingerprint_ignores_line_endings_but_not_content(tmp_path):
+    a, b, c = (tmp_path / n for n in "abc")
+    a.write_bytes(b"x\r\ny"), b.write_bytes(b"x\ny"), c.write_bytes(b"x\nz")
+    assert fingerprint([a]) == fingerprint([b]) != fingerprint([c])
+
+
+async def test_saved_runs_are_loaded_into_the_database_once(pool, tmp_path):
+    (tmp_path / "kb-1.json").write_text(json.dumps(run()), encoding="utf-8")
+    await sync_runs(pool, tmp_path)
+    await sync_runs(pool, tmp_path)
+    [row] = await pool.fetch("select * from eval_runs where results ->> 'fingerprint' = $1 and model = 'm'", fingerprint())
+    assert (row["kind"], row["total"], row["passed"], row["created_at"].isoformat()) == ("kb", 30, 29, "2026-12-30T10:00:00+00:00")

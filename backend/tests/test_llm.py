@@ -215,3 +215,21 @@ async def test_keep_trying_never_asks_a_model_that_is_blocked_for_hours(pool):
     model = llm(pool, first, second, round_delay=0.01)
     found = await model.complete("answer", MSG, Word, deadline=time.monotonic() + 5, keep_trying=True)
     assert found.word == "ok" and len(first.calls) == 1
+
+
+async def test_each_failed_call_says_why(pool):
+    first = FakeProvider(Overloaded("busy"))
+    second = fake_groq(BadOutput(Usage(1, 0, 1)), Word(word="ok"))
+    await llm(pool, first, second).complete("answer", MSG, Word)
+    calls = await rows(pool, "llm_calls")
+    assert [(c["status"], c["error"]) for c in calls] == [("failed", "overloaded"), ("failed", "bad_output"), ("ok", None)]
+
+
+async def test_a_switch_is_tied_to_its_message(pool):
+    chat_id = await pool.fetchval("insert into conversations (browser_id) values (gen_random_uuid()) returning id")
+    question = await pool.fetchval(
+        "insert into messages (conversation_id, role, content) values ($1, 'user', 'hi') returning id", chat_id)
+    model = llm(pool, FakeProvider(Overloaded("busy")), fake_groq(Word(word="ok")))
+    await model.complete("answer", MSG, Word, chat_id, question)
+    [event] = await rows(pool, "provider_events")
+    assert event["message_id"] == question

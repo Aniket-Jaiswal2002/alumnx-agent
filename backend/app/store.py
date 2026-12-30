@@ -105,7 +105,7 @@ class Store:
             )
 
     async def add_reply(self, conversation_id: UUID, question_id: UUID, reply: Reply) -> dict:
-        meta = {"question_id": str(question_id)} | reply.model_dump(include={"sources", "jobs"})
+        meta = {"question_id": str(question_id)} | reply.model_dump(include={"sources", "jobs", "trace"})
         id = await self._pool.fetchval(
             "insert into messages (conversation_id, role, content, kind, category, meta) "
             "values ($1, 'assistant', $2, $3, $4, $5) returning id",

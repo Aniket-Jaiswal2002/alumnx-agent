@@ -8,6 +8,7 @@ from .api import router
 from .chat import Chat
 from .config import Settings
 from .db import open_pool
+from .evals import sync_runs
 from .kb import load_sections
 from .services import build_llm
 from .store import Store
@@ -22,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         pool = await open_pool(settings.database_url)
+        await sync_runs(pool)
         app.state.pool, app.state.store = pool, Store(pool)
         app.state.chat = Chat(build_llm(settings, pool), load_sections())
         yield

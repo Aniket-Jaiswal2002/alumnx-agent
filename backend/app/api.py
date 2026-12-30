@@ -101,5 +101,6 @@ async def send_message(body: NewMessage, request: Request, conversation: Convers
             reply = await chat.reply(text, history, conversation, question_id)
         except Exception:
             log.exception("Reply failed")
-            reply = Reply(kind="error", content="Something went wrong on my side. Please try that again.")
+            reply = Reply(kind="error", content="Something went wrong on my side. Please try that again.",
+                          trace={"answered_by": "crashed"})
         return await store.add_reply(conversation, question_id, reply)

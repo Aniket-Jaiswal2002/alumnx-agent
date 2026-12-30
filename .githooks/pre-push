@@ -1,4 +1,11 @@
 #!/bin/sh
+# Pushing to main deploys, so the latest eval must have passed for exactly this code.
+while read -r _ _ remote _; do
+  if [ "$remote" = refs/heads/main ]; then
+    if command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null; then py=python3; else py=python; fi
+    "$py" "$(git rev-parse --show-toplevel)/evals/check_gate.py" || exit 1
+  fi
+done
 # Block a push if any commit contains a secret.
 if command -v gitleaks >/dev/null 2>&1; then
   exec gitleaks git --redact --no-banner .

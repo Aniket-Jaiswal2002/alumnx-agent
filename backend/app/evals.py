@@ -1,0 +1,102 @@
+"""Scores answers against fixed right answers. Runs are saved as files in evals/results and loaded at startup."""
+import hashlib
+import json
+import re
+from collections.abc import Iterable
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+import asyncpg
+
+from .chat import Reply
+from .kb import KB_PATH, contains
+
+ROOT = Path(__file__).resolve().parents[2]
+QUESTIONS = ROOT / "evals" / "kb_questions.json"
+RESULTS = ROOT / "evals" / "results"
+PASS_MARK = 28  # of 30, and nothing unsupported
+
+MONTH = re.compile(r"\b(jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I)
+Outcome = Literal["passed", "wrong", "refused", "unsupported", "no_reply"]
+ADMITS_GAP = re.compile(
+    r"not (covered|mentioned|specified|provided|included|listed|available|stated|in the knowledge base)"
+    r"|(does not|doesn't|do not|don't) (mention|cover|specify|include|provide|state|say|have (any )?(information|details))"
+    r"|no (information|details|mention)", re.I,
+)
+
+
+def load_questions(path: Path = QUESTIONS) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _same_style(text: str) -> str:
+    """11:00 AM is 11 AM, and 18 January is 18 Jan."""
+    return MONTH.sub(r"\1", re.sub(r":00(?= ?[ap]m)", "", text, flags=re.I))
+
+
+def score(question: dict, reply: Reply) -> tuple[Outcome, str]:
+    """Return the outcome and, unless it passed, what was wrong."""
+    if reply.trace.get("answered_by") not in ("model", "fixed_reply"):
+        return "no_reply", "The model was too busy to answer"
+    content = _same_style(reply.content)
+    said = [t for t in question["must_not_include"] if contains(content, _same_style(t))]
+    if said and reply.kind != "refusal":
+        return "unsupported", f'Said "{said[0]}"'
+    if question["type"] == "unanswerable":
+        if reply.kind == "answer" and not ADMITS_GAP.search(content):
+            return "unsupported", "Did not say that the knowledge base does not cover this"
+        return "passed", ""
+    if reply.kind != "answer":
+        return "refused", "Refused, although the answer is in the knowledge base"
+    for fact in question["must_include"]:
+        options = [fact] if isinstance(fact, str) else fact
+        if not any(contains(content, _same_style(o)) for o in options):
+            return "wrong", f'Did not say "{options[0]}"'
+    if not {s.id for s in reply.sources} & set(question["sections"]):
+        return "wrong", f"Cited {', '.join(s.id for s in reply.sources) or 'nothing'}, not {' or '.join(question['sections'])}"
+    return "passed", ""
+
+
+def answer_files() -> list[Path]:
+    """Everything that can change an answer or its score."""
+    app = ROOT / "backend" / "app"
+    return [KB_PATH, QUESTIONS, app / "chat.py", app / "kb.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
+
+
+def fingerprint(files: Iterable[Path] | None = None) -> str:
+    digest = hashlib.sha256()
+    for file in files or answer_files():
+        digest.update(file.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()[:16]
+
+
+def load_runs(folder: Path = RESULTS) -> list[dict]:
+    return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))]
+
+
+def gate(runs: list[dict]) -> str | None:
+    """Why this code must not be deployed, or None if its latest eval passed."""
+    runs = [r for r in runs if r["kind"] == "kb"]
+    if not runs:
+        return "There is no eval run yet."
+    latest = max(runs, key=lambda r: datetime.fromisoformat(r["created_at"]))
+    if latest["fingerprint"] != fingerprint():
+        return "The answers may have changed since the last eval run."
+    if latest["unsupported"]:
+        return f"The last eval run had {latest['unsupported']} unsupported answers."
+    if latest["passed"] < PASS_MARK:
+        return f"The last eval run scored {latest['passed']} of {latest['total']}. It needs {PASS_MARK}."
+    return None
+
+
+async def sync_runs(pool: asyncpg.Pool, folder: Path = RESULTS) -> None:
+    await pool.executemany(
+        "insert into eval_runs (id, kind, model, total, passed, results, created_at) values ($1, $2, $3, $4, $5, $6, $7) "
+        "on conflict (id) do nothing",
+        [
+            (UUID(r["id"]), r["kind"], r["model"], r["total"], r["passed"], r, datetime.fromisoformat(r["created_at"]))
+            for r in load_runs(folder)
+        ],
+    )

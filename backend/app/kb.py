@@ -44,10 +44,14 @@ def _plain(text: str) -> str:
     return " ".join(text.split())
 
 
-def _contains(section: Section, needle: str) -> bool:
+def contains(text: str, needle: str) -> bool:
     """Whole words and whole numbers only, so that "5,000" is not found inside "25,000"."""
-    pattern = rf"(?<!\w)(?<!\d[.,]){re.escape(needle)}(?!\w|[.,]\d)"
-    return re.search(pattern, _plain(f"{section.title} {section.text}")) is not None
+    pattern = rf"(?<!\w)(?<!\d[.,]){re.escape(_plain(needle))}(?!\w|[.,]\d)"
+    return re.search(pattern, _plain(text)) is not None
+
+
+def _contains(section: Section, needle: str) -> bool:
+    return contains(f"{section.title} {section.text}", needle)
 
 
 def _proves_something(quote: str) -> bool:
@@ -56,21 +60,45 @@ def _proves_something(quote: str) -> bool:
 
 
 def check_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> list[str]:
-    """Return the sections that back the quote, or [] unless it really appears in a cited section, its parent or a child.
+    return judge_citation(sections, section_ids, quote)[0]
+
+
+def _backs(section: Section, part: str) -> bool:
+    """The part is there as written, or it is two real pieces run together, as models do with table rows.
+
+    Each piece must pass on its own, so a real piece never carries an invented one.
+    """
+    def real(words: list[str]) -> bool:
+        piece = " ".join(words).strip(" -")
+        return _proves_something(piece) and _contains(section, piece)
+
+    words = part.split()
+    return _contains(section, part) or any(real(words[:i]) and real(words[i:]) for i in range(1, len(words)))
+
+
+def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> tuple[list[str], str]:
+    """Return the sections that back the quote and a reason code.
+
+    There are none unless the quote really appears in a cited section, its parent or a child.
 
     A quote may join parts with "..." or "|". Then every part must pass on its own and be in the same section.
     """
     parts = [p for part in re.split(r"\.{3,}|…|\|", _plain(quote)) if (p := part.strip(" \"'*•."))]
-    if not parts or not all(_proves_something(p) for p in parts):
-        return []
+    if not parts:
+        return [], "no_quote"
+    if not all(_proves_something(p) for p in parts):
+        return [], "quote_too_short"
     ids = dict.fromkeys("S" + m[0] for i in section_ids if (m := re.search(r"\d(\.\d)?", i)))
     cited = [sections[i] for i in ids if i in sections]
-    if any(all(_contains(s, p) for p in parts) for s in cited):
-        return [s.id for s in cited]
+    if not cited:
+        return [], "no_such_section"
+    if any(all(_backs(s, p) for p in parts) for s in cited):
+        return [s.id for s in cited], "quote_found"
     related = [
         s for s in sections.values() if any(s.id.startswith(c.id + ".") or c.id.startswith(s.id + ".") for c in cited)
     ]
-    return [s.id for s in related if all(_contains(s, p) for p in parts)][:1]
+    found = [s.id for s in related if all(_backs(s, p) for p in parts)][:1]
+    return found, "quote_found_nearby" if found else "quote_not_found"
 
 
 def _words(text: str) -> list[str]:

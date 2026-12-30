@@ -47,6 +47,11 @@ create table if not exists provider_events (
   created_at timestamptz not null default clock_timestamp()
 );
 
+alter table llm_calls add column if not exists error text;
+alter table provider_events add column if not exists message_id uuid references messages on delete set null;
+create index if not exists provider_events_message on provider_events (message_id);
+create index if not exists messages_question on messages ((meta ->> 'question_id'));
+
 create table if not exists feedback (
   message_id uuid primary key references messages on delete cascade,
   conversation_id uuid not null references conversations on delete cascade,

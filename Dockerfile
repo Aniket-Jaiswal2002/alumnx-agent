@@ -12,6 +12,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app backend/app
 COPY kb kb
+COPY evals evals
 COPY --from=web /web/dist frontend/dist
 RUN useradd --no-create-home app
 USER app

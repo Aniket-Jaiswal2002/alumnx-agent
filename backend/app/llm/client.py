@@ -65,7 +65,7 @@ class LLM:
                     return value
                 reasons.add(reason)
                 if first_round:
-                    await self.quota.record_switch(stage, model, backup, reason)
+                    await self.quota.record_switch(stage, model, backup, reason, message_id)
             if not (keep_trying and reasons & PASSING and time.monotonic() + self._round_delay < deadline):
                 raise LLMUnavailable()
             first_round = False
@@ -118,7 +118,7 @@ class LLM:
                     self._blocked_until[model] = time.monotonic() + e.retry_after
                     reason, retry = "daily_limit", False
             except BadOutput as e:
-                reason, usage = "error", e.usage
+                reason, usage = "bad_output", e.usage
             except Overloaded:
                 reason, retry = "overloaded", False
             except ProviderError as e:
@@ -128,7 +128,8 @@ class LLM:
                 reason, retry = "error", False
                 log.error("%s raised %s on %s", model, type(e).__name__, stage)
             finally:
-                await self.quota.settle(slot.id, usage, status, int((time.monotonic() - started) * 1000))
+                await self.quota.settle(slot.id, usage, status, int((time.monotonic() - started) * 1000),
+                                        None if status == "ok" else reason)
             if not retry:
                 break
         return None, reason

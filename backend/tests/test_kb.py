@@ -1,6 +1,6 @@
 import pytest
 
-from app.kb import KB_PATH, check_citation, closest_excerpt, kb_prompt, load_sections
+from app.kb import KB_PATH, check_citation, closest_excerpt, judge_citation, kb_prompt, load_sections
 
 
 @pytest.fixture(scope="module")
@@ -58,6 +58,13 @@ def test_prompt_labels_sections(sections):
         (["S3"], "₹25,000 incl. GST (₹21,186 + 18% GST) ... payable in twelve monthly instalments", []),
         (["S3"], "payable in twelve monthly instalments | ₹25,000 incl. GST (₹21,186 + 18% GST)", []),
         (["S3.2"], "limited to 5 leaders per cohort ... we do guarantee you a job", []),
+        (["S3"], "AI FDE Accelerator (Standard) - ₹20,060 incl. GST", ["S3"]),
+        (["S3"], "AI FDE Accelerator (Standard) - ₹15,000 incl. GST", []),
+        (["S3"], "Fee - ₹20,060 incl. GST", []),
+        (["S3"], "AI FDE Accelerator with Placement Support   ₹25,000 incl. GST (₹21,186 + 18% GST)", ["S3"]),
+        (["S3"], "AI FDE Accelerator with Placement Support   ₹15,000 incl. GST", []),
+        (["S3"], "AI FDE Accelerator with Placement Support payable in instalments ₹25,000 incl. GST", []),
+        (["S3.1"], "Jan 18 – Jan 22, 2027", ["S3.1"]),
         # Both parts real, but one is too short to prove anything.
         (["S3"], "Fee ... ₹25,000 incl. GST", []),
         # Both parts real, but from sections that are not the same one.
@@ -103,3 +110,18 @@ def test_closest_excerpt_contains_the_answer(sections, question, expected, fact)
 )
 def test_no_excerpt_when_nothing_matches_well(sections, question):
     assert closest_excerpt(sections, question) is None
+
+
+@pytest.mark.parametrize("ids, quote, reason", [
+    (["S3.2"], "limited to 5 leaders per cohort", "quote_found"),
+    (["S3.1"], "₹25,000 incl. GST (₹21,186 + 18% GST)", "quote_found_nearby"),
+    (["S3.2"], "", "no_quote"),
+    (["S3.2"], "Fee ... limited to 5 leaders per cohort", "quote_too_short"),
+    ([], "limited to 5 leaders per cohort", "no_such_section"),
+    (["S9.9"], "limited to 5 leaders per cohort", "no_such_section"),
+    (["S3.2"], "limited to 50 leaders per cohort", "quote_not_found"),
+])
+def test_the_source_check_says_why(ids, quote, reason):
+    cited, why = judge_citation(load_sections(), ids, quote)
+    assert why == reason
+    assert bool(cited) == reason.startswith("quote_found")

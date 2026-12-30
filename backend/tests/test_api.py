@@ -199,3 +199,12 @@ async def test_only_starting_a_chat_sets_the_cookie(client):
     """Otherwise two first requests at once could each get a different one, and the chat would be lost."""
     r = await client.get("/api/conversations")
     assert r.json() == [] and "set-cookie" not in r.headers
+
+
+async def test_the_trace_is_saved_but_never_sent_to_the_chat(client, model, app):
+    chat_id = await new_chat(client)
+    model.queue.extend([KB, GOOD])
+    reply = (await send(client, chat_id)).json()
+    assert "trace" not in reply and "trace" not in (await client.get(f"/api/conversations/{chat_id}")).text
+    meta = await app.state.pool.fetchval("select meta from messages where role = 'assistant'")
+    assert meta["trace"]["route"] == "kb"

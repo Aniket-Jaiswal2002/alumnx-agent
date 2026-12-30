@@ -112,19 +112,21 @@ class Quota:
             )
         return Reservation(id)
 
-    async def settle(self, id: UUID, usage: Usage, status: str, latency_ms: int = 0) -> None:
+    async def settle(self, id: UUID, usage: Usage, status: str, latency_ms: int = 0, error: str | None = None) -> None:
         model = await self._pool.fetchval("select model from llm_calls where id = $1", id)
         await self._pool.execute(
             "update llm_calls set input_tokens = $2, cached_tokens = $3, output_tokens = $4, cost_usd = $5, "
-            "status = $6, latency_ms = $7 where id = $1",
-            id, *usage, cost_usd(model, usage), status, latency_ms,
+            "status = $6, latency_ms = $7, error = $8 where id = $1",
+            id, *usage, cost_usd(model, usage), status, latency_ms, error,
         )
 
-    async def record_switch(self, stage: str, from_model: str, to_model: str | None, reason: str) -> None:
+    async def record_switch(
+        self, stage: str, from_model: str, to_model: str | None, reason: str, message_id: UUID | None = None
+    ) -> None:
         """to_model is None when there was no other model to try."""
         await self._pool.execute(
-            "insert into provider_events (stage, from_model, to_model, reason) values ($1, $2, $3, $4)",
-            stage, from_model, to_model, reason,
+            "insert into provider_events (stage, from_model, to_model, reason, message_id) values ($1, $2, $3, $4, $5)",
+            stage, from_model, to_model, reason, message_id,
         )
 
     def sync(self, model: str, remaining_requests: int) -> None:

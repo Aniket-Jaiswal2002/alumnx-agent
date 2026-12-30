@@ -130,3 +130,37 @@ async def test_an_answer_waits_for_a_busy_model_instead_of_giving_up(pool):
 async def test_sorting_does_not_wait_for_a_busy_model(pool):
     reply, provider = await ask(pool, "hi", Overloaded("busy"), KB)
     assert reply.kind == "small_talk" and len(provider.calls) == 1
+
+
+async def test_the_trace_explains_a_verified_answer(pool):
+    reply, _ = await ask(pool, "How many people join the mentorship?", KB, GOOD)
+    t = reply.trace
+    assert (t["route"], t["sorted_by"], t["answered_by"]) == ("kb", "model", "model")
+    assert t["check"] == {"result": "passed", "reason": "quote_found", "quote": QUOTE, "section_ids": ["S3.2"], "draft": None}
+    assert t["ms"] >= 0
+
+
+async def test_the_trace_keeps_a_blocked_draft_and_the_reason(pool):
+    invented = GOOD.model_copy(update={"quote": "limited to 50 leaders per cohort", "answer": "Fifty leaders."})
+    reply, _ = await ask(pool, "How many?", KB, invented)
+    assert reply.kind == "refusal"
+    check = reply.trace["check"]
+    assert (check["result"], check["reason"], check["draft"]) == ("blocked", "quote_not_found", "Fifty leaders.")
+
+
+async def test_a_model_that_says_it_does_not_know_is_not_counted_as_blocked(pool):
+    unknown = KBAnswer(answerable=False, answer="", section_ids=[], quote="")
+    reply, _ = await ask(pool, "Refunds?", KB, unknown)
+    assert (reply.trace["check"]["result"], reply.trace["check"]["reason"]) == ("declined", "not_in_knowledge_base")
+
+
+async def test_the_trace_shows_when_no_model_was_available(pool):
+    reply, _ = await ask(pool, "What does the Accelerator cost?", DOWN, DOWN)
+    assert (reply.trace["sorted_by"], reply.trace["answered_by"]) == ("keywords", "closest_section")
+    reply, _ = await ask(pool, "zebra quantum", DOWN, DOWN)
+    assert reply.kind == "error" and reply.trace["answered_by"] == "busy"
+
+
+async def test_fixed_replies_have_a_trace_without_a_check(pool):
+    reply, _ = await ask(pool, "hello", Classification(route="small_talk", category="other", job_query=""))
+    assert reply.trace["answered_by"] == "fixed_reply" and reply.trace["check"] is None
