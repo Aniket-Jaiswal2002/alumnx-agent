@@ -93,6 +93,10 @@ a { color: var(--link); }
 .send svg { width: 20px; }
 
 @media (max-width: 767px) {
+  .feedback { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  .feedback:has([role='alert']) { flex-wrap: wrap; }
+  .feedback button { gap: 3px; padding: 0 7px 0 3px; }
+  .feedback svg { width: 19px; }
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; border: 0; }
   .list-open .sidebar { display: flex; }

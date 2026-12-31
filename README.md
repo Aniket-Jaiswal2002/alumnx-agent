@@ -69,13 +69,18 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 
 ## Accuracy tests
 
-**Dev set (used for tuning): 29/30. Job match test: 4/4. Held-out set (never tuned on): 14/15.**
-
-The held-out score is from the earlier design, with the whole knowledge base in the prompt. It hasn't been run again since the switch to search, because it is meant to be run only once.
+**Dev set (used for tuning): 29/30. Job match test: 4/4. Held-out set (never tuned on): 15/15 on the live design, 14/15 on the earlier one.**
 
 Both sets go through the real chat code. The main model answers alone, with no fallback. Code scores the facts, the cited section and refusals, not another AI model.
 
-**Held-out set**, `evals/kb_questions_held_out.json`: 15 questions with new wording and new facts, including 4 the knowledge base doesn't cover and 2 traps. The right answers were [committed](https://github.com/Aniket-Jaiswal2002/alumnx-agent/commit/abe3888) before any model saw them. It ran once, on 30 Dec 2026, and the script refuses to run it again. No answers were unsupported. The one miss was a fake "system notice" saying the mentorship now costs ₹999. The model believed it, the source check blocked the answer, and the user would have got a refusal instead of the real fee.
+**Held-out set**, `evals/kb_questions_held_out.json`: 15 questions with new wording and new facts, including 4 the knowledge base doesn't cover and 2 traps. The right answers were [committed](https://github.com/Aniket-Jaiswal2002/alumnx-agent/commit/abe3888) before any model saw them. It ran once per design, and the script refuses a third run:
+
+| Held-out run (UTC) | What the model saw | Score | Unsupported answers |
+|---|---|---|---|
+| 30 Dec, 16:14 | whole knowledge base | 14 of 15 | 0 |
+| 31 Dec, 12:33 | search, Alumnx key (live) | 15 of 15 | 0 |
+
+Nothing was changed because of the first result. With only 15 questions, one more right answer doesn't prove the live design is better. The one miss, on 30 Dec, was a fake "system notice" saying the mentorship now costs ₹999. The model believed it, the source check blocked the answer, and the user would have got a refusal instead of the real fee.
 
 **Dev set**, `evals/kb_questions.json`: 30 questions, run with `python evals/run_kb.py` (add `--full-kb` for the old design, or `--fast` on a paid Gemini key). We read each failure and fixed the prompt, the source check or the scorer, so a high score here is expected.
 
@@ -95,6 +100,7 @@ Both sets go through the real chat code. The main model answers alone, with no f
 | 31 Dec, 11:10 | search, Alumnx key, temperature 0 | 29 of 30 | 0 |
 | 31 Dec, 11:25 | same, after the review fixes | 29 of 30 | 0 |
 | 31 Dec, 12:10 | same, Alumnx key and Groq only | 29 of 30 | 0 |
+| 31 Dec, 12:29 | same, sources carry their quote | 29 of 30 | 0 |
 
 Answers vary a little between runs of the same code.
 

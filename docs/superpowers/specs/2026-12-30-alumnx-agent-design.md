@@ -132,7 +132,7 @@ FastAPI serves the built React app from one container on Render's free plan, wit
 - **Job-match eval:** 4 made-up resumes, each with jobs that must rank high and jobs that must rank low, scored by code on saved job lists.
 - **Unit tests:** citation check, `post_job` refusal, resume clean-up, cost calculation.
 - Evals run on Gemini, the same model as the live app, with fallback turned off. Runs are saved in `evals/results/`, so the live dashboard shows them.
-- **Held-out set:** 15 separate questions, run once on 30 Dec: 14 of 15. Never tuned on, never rerun, and not part of the gate. The 30 questions above are the dev set.
+- **Held-out set:** 15 separate questions, run once per design: 14 of 15 with the whole knowledge base (30 Dec), 15 of 15 with search (31 Dec). Never tuned on, no third run, and not part of the gate. The 30 questions above are the dev set.
 - **Deploy gate:** `main` deploys only when the latest eval passed for exactly this version of the answering code.
 
 ## Schedule

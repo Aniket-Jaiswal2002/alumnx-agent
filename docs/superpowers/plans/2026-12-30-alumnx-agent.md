@@ -412,7 +412,7 @@ These replace anything different in Tasks 1 to 6.
 **KB eval built early, on 30 Dec:** `evals/kb_questions.json`, `evals/run_kb.py`, `backend/app/evals.py`, results in `evals/results/`, and the deploy gate (`evals/check_gate.py`, the pre-push hook, `.github/workflows/checks.yml`, `autoDeployTrigger: checksPass` in `render.yaml`). First run 26 of 30, sixth run 30 of 30.
 
 - [ ] The job-match eval is part of Task 9, on 1 Jan.
-- The 30 questions are a dev set. The held-out set (`evals/kb_questions_held_out.json`) ran once per design: 14 of 15 on the old one, then once on the live one. The script refuses a third run. Never tune on it.
+- The 30 questions are a dev set. The held-out set (`evals/kb_questions_held_out.json`) ran once per design: 14 of 15 on the old one, 15 of 15 on the live one. The script refuses a third run. Never tune on it.
 - [ ] Rerun the KB eval after any change to the prompt, KB, source check or models. The gate enforces this.
 
 ---

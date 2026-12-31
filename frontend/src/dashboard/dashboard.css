@@ -100,3 +100,7 @@ button.tile:not(:disabled):hover { outline: 2px solid var(--accent); }
   .chats { max-height: 34vh; }
   .trace dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .trace dd { margin-bottom: 8px; }
 }
+@media (max-width: 767px) {
+  .bars li { grid-template-columns: minmax(0, 1fr) auto 44px; gap: 2px 10px; }
+  .bars .track { grid-row: 2; grid-column: 1 / -1; height: 10px; }
+}
