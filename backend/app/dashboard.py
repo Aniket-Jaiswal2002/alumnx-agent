@@ -19,7 +19,7 @@ Problem = Literal["", "blocked", "fallbacks", "timeouts", "busy"]
 # One row per reply. Each problem column is 0 or 1, so sums count messages.
 TURNS = """
 with turns as (
-  select a.id, a.conversation_id, a.created_at, a.kind, a.category, a.content as reply, a.meta, q.id as question_id,
+  select a.id, a.conversation_id, a.created_at, a.kind, a.category, a.content as reply, a.meta, q.id as question_id, q.created_at as asked_at,
          q.content as question, coalesce(u.tokens, 0)::int as tokens, coalesce(u.cost, 0)::float as cost_usd,
          (a.meta #>> '{trace,ms}')::int as ms,
          (coalesce(a.meta #>> '{trace,check,result}', '') = 'blocked')::int as blocked,
@@ -35,6 +35,10 @@ with turns as (
   where a.role = 'assistant'
 )
 """
+VALUES = ("happy", "neutral", "not_happy")
+IST = "at time zone 'Asia/Kolkata'"
+# A person's own word beats a guess, so a chat with any feedback is left out of the AI counts.
+AI_COUNTED = "not exists (select 1 from feedback f where f.conversation_id = s.conversation_id)"
 SINCE = "created_at > now() - make_interval(days => $1)"
 
 
@@ -117,8 +121,38 @@ async def summary(request: Request, days: Window):
         join turns t on t.question_id = e.message_id where e.to_model is not null and t.{SINCE}
         group by 1 order by 2 desc, 1""", days,
     )
-    return {"totals": dict(totals), "days": [dict(r) for r in by_day], "stages": [dict(r) for r in stages],
-            "reasons": [dict(r) for r in reasons]}
+    categories = await pool.fetch(
+        TURNS + f"""select category, count(*) as count from turns where category is not null and {SINCE}
+        group by 1 order by 2 desc, 1""", days,
+    )
+    today = await pool.fetchrow(
+        TURNS + f"""select count(*) as messages, coalesce(sum(cost_usd), 0) as cost_usd, coalesce(avg(ms), 0)::int as avg_ms
+        from turns where (created_at {IST})::date = (now() {IST})::date""",
+    )
+    scoring_cost = await pool.fetchval(
+        f"select coalesce(sum(cost_usd), 0)::float from llm_calls where stage = 'sentiment' and {SINCE}", days,
+    )
+    # A chat is dated by its last message, not by when the AI got round to judging it.
+    human = await pool.fetch(
+        f"select to_char(created_at {IST}, 'YYYY-MM-DD') as day, value, count(*) as count from feedback where {SINCE} group by 1, 2", days,
+    )
+    ai = await pool.fetch(
+        f"""select to_char(scored_through {IST}, 'YYYY-MM-DD') as day, value, count(*) as count from sentiment s
+        where scored_through > now() - make_interval(days => $1) and {AI_COUNTED} group by 1, 2""", days,
+    )
+    none = dict.fromkeys(VALUES, 0)
+    totals_by, by_date = {"human": none.copy(), "ai": none.copy()}, defaultdict(lambda: {"human": none.copy(), "ai": none.copy()})
+    for who, rows in (("human", human), ("ai", ai)):
+        for r in rows:
+            totals_by[who][r["value"]] += r["count"]
+            by_date[r["day"]][who][r["value"]] += r["count"]
+    return {
+        "totals": dict(totals), "today": dict(today), "days": [dict(r) for r in by_day], "stages": [dict(r) for r in stages],
+        "reasons": [dict(r) for r in reasons], "categories": [dict(r) for r in categories],
+        "human_feedback": totals_by["human"], "ai_sentiment": totals_by["ai"], "scoring_cost_usd": scoring_cost,
+        "satisfaction_days": [{"day": d} | by_date[d] for d in sorted(by_date)],
+        "scoring": await request.app.state.sentiment.start(idle_minutes=0),  # true: ask again shortly for the new ones
+    }
 
 
 @router.get("/conversations")
@@ -147,6 +181,9 @@ async def conversation(request: Request, conversation_id: UUID):
     switches = await pool.fetch(
         "select message_id, created_at, stage, from_provider, from_model, to_provider, to_model, reason from provider_events where message_id = any($1)", asked,
     )
+    given = {r["message_id"]: r["value"] for r in await pool.fetch(
+        "select message_id, value from feedback where conversation_id = $1", conversation_id)}
+    guess = await pool.fetchrow("select value, reason from sentiment where conversation_id = $1", conversation_id)
     steps = defaultdict(list)
     for kind, rows in (("call", calls), ("switch", switches)):
         for r in rows:
@@ -156,16 +193,18 @@ async def conversation(request: Request, conversation_id: UUID):
         trace = t["meta"].get("trace", {})
         messages.append({
             "id": str(t["id"]), "at": t["created_at"].isoformat(), "question": t["question"], "reply": t["reply"],
-            "kind": t["kind"], "category": t["category"], "sources": t["meta"].get("sources", []),
+            "kind": t["kind"], "category": t["category"], "feedback": given.get(t["id"]), "sources": t["meta"].get("sources", []),
             "route": trace.get("route"), "sorted_by": trace.get("sorted_by"), "answered_by": trace.get("answered_by"),
             "check": trace.get("check"), "search": trace.get("search"), "jobs": trace.get("jobs"), "ms": t["ms"], "tokens": t["tokens"], "cost_usd": t["cost_usd"],
             "blocked": t["blocked"], "fallbacks": t["fallbacks"], "timeouts": t["timeouts"], "busy": t["busy"],
             "steps": [
                 {k: v for k, v in s.items() if k not in ("message_id", "created_at")}
+                | {"start_ms": max(0, int((s["created_at"] - t["asked_at"]).total_seconds() * 1000))}
                 for s in sorted(steps[t["question_id"]], key=lambda s: s["created_at"])
             ],
         })
-    return {"id": str(conversation_id), "title": title, "messages": messages}
+    return {"id": str(conversation_id), "title": title, "messages": messages,
+            "ai_sentiment": dict(guess) | {"counted": not given} if guess else None}
 
 
 @router.get("/budget")

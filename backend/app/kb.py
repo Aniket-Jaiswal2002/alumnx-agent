@@ -94,6 +94,12 @@ def _split(quote: str, section: Section | None = None) -> list[str]:
     return parts
 
 
+def holds_quote(section: Section, quote: str) -> bool:
+    """Every part of the quote is in this section and long enough to prove something."""
+    parts = _split(quote, section)
+    return bool(parts) and all(_proves_something(p) and _backs(section, p) for p in parts)
+
+
 def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> tuple[list[str], str]:
     """Return the sections that back the quote and a reason code.
 
@@ -101,19 +107,16 @@ def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quo
 
     A quote may join parts with "..." or "|". Then every part must pass on its own and be in the same section.
     """
-    def proven(section: Section) -> bool:
-        return all(_proves_something(p) and _backs(section, p) for p in _split(quote, section))
-
     if not _split(quote):
         return [], "no_quote"
     ids = dict.fromkeys("S" + m[0] for i in section_ids if (m := re.search(r"\d(\.\d)?", i)))
     cited = [sections[i] for i in ids if i in sections]
-    if any(proven(s) for s in cited):
+    if any(holds_quote(s, quote) for s in cited):
         return [s.id for s in cited], "quote_found"
     related = [
         s for s in sections.values() if any(s.id.startswith(c.id + ".") or c.id.startswith(s.id + ".") for c in cited)
     ]
-    if found := [s.id for s in related if proven(s)][:1]:
+    if found := [s.id for s in related if holds_quote(s, quote)][:1]:
         return found, "quote_found_nearby"
     if not all(_proves_something(p) for p in _split(quote)):
         return [], "quote_too_short"

@@ -78,7 +78,8 @@ The MCP client has a hard-coded allow-list of the two search tools. Any other to
 
 ### Feedback and sentiment
 - **Human:** Happy, Neutral or Not happy, on each reply.
-- **AI:** for conversations with no human feedback, a background job judges sentiment from the chat. **[call]** It runs when the dashboard opens and after new messages, for chats that have been quiet for 10 minutes. There is no timer, so Neon can sleep.
+- **AI:** for conversations with no human feedback, a background job judges sentiment from the chat. **[call]** It runs after each reply, for chats that have been quiet for 10 minutes, and when the dashboard opens, for every waiting chat. At most 5 chats at a time. A chat is judged again only after new messages. There is no timer, so Neon can sleep.
+- If someone gives feedback after the AI has judged their chat, the AI's view stays in the trace but leaves the counts.
 - They are stored in separate tables and shown in separate charts labelled "Human provided" and "AI evaluated". They are never added together.
 
 ### Chunking

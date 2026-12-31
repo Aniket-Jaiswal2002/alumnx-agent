@@ -117,7 +117,7 @@ async def test_a_message_opens_into_its_full_trace(app, client, judge):
     found = (await judge.get(f"/api/dashboard/conversations/{chat_id}")).json()
     [m] = found["messages"]
     assert (m["question"], m["reply"], m["route"], m["answered_by"]) == ("How many leaders join?", "Five leaders.", "kb", "model")
-    assert m["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals"}]
+    assert m["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quote": "limited to 5 leaders per cohort"}]
     assert (m["check"]["result"], m["check"]["reason"]) == ("passed", "quote_found")
     assert m["search"]["by"] == "keywords only" and "S3.2" in [c["id"] for c in m["search"]["chunks"]]
     steps = [(s["type"], s["stage"], s.get("model") or s["to_model"], s.get("status") or s["reason"]) for s in m["steps"]]

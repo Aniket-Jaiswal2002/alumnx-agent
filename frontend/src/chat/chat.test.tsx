@@ -194,3 +194,39 @@ test('a file over 5 MB is stopped before it is sent', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('over 5 MB')
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('resume'))).toBe(false)
 })
+
+test('a reply can be rated, changed and unrated', async () => {
+  const sent: unknown[] = []
+  routes['PUT /api/messages/a1/feedback'] = () => {
+    sent.push(JSON.parse(String(vi.mocked(fetch).mock.lastCall![1]!.body)).value)
+    return json({ value: sent.at(-1) })
+  }
+  render(<ChatPage />)
+  await send('cost?')
+  const group = await screen.findByRole('group', { name: 'Was this helpful?' })
+  const button = (name: string) => within(group).getByRole('button', { name })
+  await userEvent.click(button('Happy'))
+  expect(button('Happy')).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(button('Not happy'))
+  expect(button('Happy')).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(button('Not happy'))
+  expect(button('Not happy')).toHaveAttribute('aria-pressed', 'false')
+  expect(sent).toEqual(['happy', 'not_happy', null])
+})
+
+test('a rating that could not be saved goes back and says so', async () => {
+  routes['PUT /api/messages/a1/feedback'] = () => json({ detail: 'no' }, 500)
+  render(<ChatPage />)
+  await send('cost?')
+  await userEvent.click(await screen.findByRole('button', { name: 'Neutral' }))
+  expect(await screen.findByText("Couldn't save that. Please try again.")).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Neutral' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('an old chat shows the rating given before', async () => {
+  routes['GET /api/conversations'] = () => json([{ id: 'c1', title: 'Fees', updated_at: ANSWER.created_at }])
+  routes['GET /api/conversations/c1'] = () => json({ id: 'c1', title: 'Fees', messages: [{ ...ANSWER, feedback: 'happy' }], usage: ANSWER.usage })
+  render(<ChatPage />)
+  await userEvent.click(await screen.findByRole('button', { name: /Fees/ }))
+  expect(await screen.findByRole('button', { name: 'Happy' })).toHaveAttribute('aria-pressed', 'true')
+})

@@ -51,6 +51,12 @@ a { color: var(--link); }
 .bubble.out footer { color: color-mix(in srgb, var(--text) 72%, var(--out)); }
 .bubble footer span { margin-right: auto; }
 .bubble .source { margin-top: 6px; color: var(--accent); font-size: 13px; font-weight: 600; }
+.feedback { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px -4px 0; padding-top: 4px; border-top: 1px solid var(--line); }
+.feedback button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 10px 0 6px; border: 0; border-radius: 20px; background: none; color: var(--muted); font-size: 13px; }
+.feedback button:hover { background: var(--field); }
+.feedback button[aria-pressed='true'] { background: var(--out); color: var(--text); font-weight: 600; }
+.feedback svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.feedback [role='alert'] { align-self: center; color: var(--bad); font-size: 13px; }
 
 .dots { display: flex; gap: 5px; padding: 14px; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }

@@ -61,6 +61,10 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 
 - **Health:** estimated cost, average reply time, blocked answers, fallbacks, timeouts, busy replies and the Alumnx key's budget. Each problem count opens the conversations behind it.
 - **Conversations:** conversation, then message, then trace: route, model, what the search found, any fallback and why, the source check's result and why, the cited section, and the time, tokens, cost and key of each model call. An answer the check blocked is kept in the trace, but the user never sees it.
+- **Satisfaction**, on the Health tab, in two charts that are never added together:
+  - **Human provided:** the Happy, Neutral or Not happy button under each reply. Pressing it again takes it back.
+  - **AI evaluated:** for chats where nobody pressed a button, a model judges the whole chat and gives a one-line reason. It has its own table and its own cost line. If the person rates a reply later, the AI's guess leaves the counts.
+- **Question categories:** each question is sorted into one of 8 topics when it is answered.
 - **Accuracy:** the dev and held-out scores, failed questions and every earlier run.
 
 ## Accuracy tests

@@ -42,7 +42,7 @@ async def test_a_question_is_answered_saved_and_costed(client, model):
     chat_id = await new_chat(client)
     reply = (await send(client, chat_id)).json()
     assert reply["content"] == "Five leaders." and reply["kind"] == "answer"
-    assert reply["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals"}]
+    assert reply["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quote": "limited to 5 leaders per cohort"}]
     assert reply["usage"]["tokens"] == 7400
     assert reply["usage"]["cost_usd"] == pytest.approx(0.0006 + 0.00255)
 

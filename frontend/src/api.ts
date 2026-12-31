@@ -1,4 +1,5 @@
-export type Source = { id: string; title: string }
+/** quote is missing on replies saved before 1 January, and empty if this section only supports the answer. */
+export type Source = { id: string; title: string; quote?: string }
 export type Job = {
   title: string; company: string; location: string; mode: string; experience: string; url: string
   score: number | null; matched_skills: string[]; gap: string; why: string
@@ -59,11 +60,23 @@ export const uploadResume = (id: string, file: File, messageId: string) =>
 export const sendMessage = (id: string, text: string, messageId: string) =>
   call<Reply>(`/conversations/${id}/messages`, post({ text, id: messageId }))
 
+export const sendFeedback = (messageId: string, value: Feedback | null) =>
+  call<{ value: Feedback | null }>(`/messages/${messageId}/feedback`, { ...post({ value }), method: 'PUT' })
+
 export type Problem = 'blocked' | 'fallbacks' | 'timeouts' | 'busy'
 type Counts = Record<Problem, number>
 export type Totals = Counts & { conversations: number; messages: number; tokens: number; cost_usd: number; avg_ms: number }
 export type Stage = { provider?: string; stage: string; model: string; calls: number; failed: number; avg_ms: number; tokens: number; cost_usd: number }
+/** How many people, or chats, fell into each group. */
+export type Mood = Record<Feedback, number>
 export type Summary = {
+  today: { messages: number; cost_usd: number; avg_ms: number }
+  categories: { category: string; count: number }[]
+  human_feedback: Mood
+  ai_sentiment: Mood
+  satisfaction_days: { day: string; human: Mood; ai: Mood }[]
+  scoring_cost_usd: number
+  scoring: boolean
   totals: Totals
   days: { day: string; messages: number; cost_usd: number }[]
   stages: Stage[]
@@ -72,10 +85,10 @@ export type Summary = {
 export type TracedChat = Counts & { id: string; title: string; last: string; messages: number; tokens: number; cost_usd: number }
 export type Step =
   | {
-      type: 'call'; stage: string; provider?: string; model: string; status: string; error: string | null; ms: number | null
+      type: 'call'; start_ms?: number; stage: string; provider?: string; model: string; status: string; error: string | null; ms: number | null
       input_tokens: number; cached_tokens: number; output_tokens: number; cost_usd: number
     }
-  | { type: 'switch'; stage: string; from_provider?: string | null; from_model: string; to_provider?: string | null; to_model: string | null; reason: string }
+  | { type: 'switch'; start_ms?: number; stage: string; from_provider?: string | null; from_model: string; to_provider?: string | null; to_model: string | null; reason: string }
 export type Check = { result: 'passed' | 'blocked' | 'declined'; reason: string; quote: string; section_ids: string[]; draft: string | null }
 export type Budget = {
   budget_usd: number; spent_usd: number; left_usd: number; stop_at_usd: number; stopped: boolean; source: string; checked_at: string | null
@@ -83,7 +96,7 @@ export type Budget = {
 export type JobSearch = { keywords: string[]; found: number; ranked: boolean; shown: number; used_resume: boolean }
 export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null }[] }
 export type Trace = Counts & {
-  id: string; at: string; question: string; reply: string; kind: string; category: string | null; sources: Source[]
+  id: string; at: string; question: string; reply: string; kind: string; category: string | null; feedback?: Feedback | null; sources: Source[]
   route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null; search?: Search | null; jobs?: JobSearch | null
   ms: number | null; tokens: number; cost_usd: number; steps: Step[]
 }
@@ -96,6 +109,9 @@ export type EvalRun = {
   per_query?: { input: number; cached: number; output: number; cost: number } | null
   searched?: number | null; section_hits?: number | null; fact_hits?: number | null
 }
+
+export type Guess = { value: Feedback; reason: string; counted: boolean }
+export type TracedConversation = { id: string; title: string; messages: Trace[]; ai_sentiment?: Guess | null }
 
 /** The dashboard needs the passcode first. */
 export class SignedOut extends ApiError {}
@@ -110,6 +126,6 @@ async function dash<T>(path: string): Promise<T> {
 export const signIn = (passcode: string) => call<unknown>('/dashboard/login', post({ passcode }))
 export const getSummary = (days: number) => dash<Summary>(`/summary?days=${days}`)
 export const getTracedChats = (days: number, only: string) => dash<TracedChat[]>(`/conversations?days=${days}&only=${only}`)
-export const getTraces = (id: string) => dash<{ id: string; title: string; messages: Trace[] }>(`/conversations/${id}`)
+export const getTraces = (id: string) => dash<TracedConversation>(`/conversations/${id}`)
 export const getBudget = () => dash<Budget | null>('/budget')
 export const getEvals = () => dash<{ runs: EvalRun[] }>('/evals')

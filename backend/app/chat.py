@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
-from .kb import Section, closest_excerpt, judge_citation, kb_prompt
+from .kb import Section, closest_excerpt, holds_quote, judge_citation, kb_prompt
 from .llm.base import LLMUnavailable, Out
 from .llm.client import LLM
 from .retrieval import Chunk, Found, Retriever
@@ -60,6 +60,7 @@ class KBAnswer(Out):
 class Source(BaseModel):
     id: str
     title: str
+    quote: str = ""  # the checked words. Only on a section that really contains them
 
 
 class Reply(BaseModel):
@@ -240,7 +241,8 @@ class Chat:
         }}
         if result != "passed":
             return Reply(kind="refusal", content=REFUSAL, trace=trace)
-        return Reply(kind="answer", content=answer, sources=[self._source(i) for i in cited], trace=trace)
+        sources = [self._source(i, found.quote if holds_quote(shown[i], found.quote) else "") for i in cited]
+        return Reply(kind="answer", content=answer, sources=sources, trace=trace)
 
     def _closest(self, text: str, recent: list[dict]) -> Reply:
         found = closest_excerpt(self._sections, text)
@@ -255,5 +257,5 @@ class Chat:
             trace={"answered_by": "closest_section"},
         )
 
-    def _source(self, id: str) -> Source:
-        return Source(id=id, title=self._sections[id].title)
+    def _source(self, id: str, quote: str = "") -> Source:
+        return Source(id=id, title=self._sections[id].title, quote=quote)

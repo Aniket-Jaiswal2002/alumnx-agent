@@ -268,7 +268,7 @@ The organiser asked to send only the relevant parts. This replaces the whole-KB 
 - [x] `backend/app/retrieval.py`: chunks, pgvector table `kb_chunks`, hybrid search. `scripts/embed_kb.py` makes `kb/embeddings.json`.
 - [x] `evals/run_kb.py` records search hits, tokens and cost per question. `--full-kb` runs the old design to compare.
 - [x] `submission/architecture-flowchart-v2.png`.
-- The held-out score (14 of 15) belongs to the old design. The set is not rerun.
+- The held-out score (14 of 15) belongs to the old design. The set was asked once more, on 31 Dec, on the search design, because the owner asked for a score of what is live.
 - Neon needs nothing extra: the app runs `create extension if not exists vector` itself.
 
 ## 31 December: the Alumnx key
@@ -390,18 +390,20 @@ These replace anything different in Tasks 1 to 6.
 - `score_pending(limit: int = 10, idle_minutes: int = 10) -> int`
 - `SentimentResult(value: Literal["happy","neutral","not_happy"], reason: str)`
 
-- [ ] Write the tests:
+**Built on 31 Dec, a day early.** Pressing the same button again takes the feedback back (`value: null`). At most 5 chats are scored at a time, because all users share 30 calls a minute.
+
+- [x] Write the tests:
   - Changing feedback replaces the earlier value. Another browser gets 404.
   - A conversation with any human feedback is never sent for scoring.
   - A quiet conversation is scored once, and again only after new messages.
   - A model failure leaves it unscored and does not raise.
-- [ ] Run them. Expected: FAIL. Implement. No timer: score when the dashboard opens and after a new message, because a loop would keep Neon awake. Run them. Expected: PASS. Commit.
+- [x] Run them. Expected: FAIL. Implement. No timer: score when the dashboard opens and after a new message, because a loop would keep Neon awake. Run them. Expected: PASS. Commit.
 
 ### Task 11: Finish the dashboard
 
 **Built early, on 30 Dec:** passcode login, Health, Conversations with traces, and Accuracy (`backend/app/dashboard.py`, `frontend/src/dashboard/`, `backend/tests/test_dashboard.py`).
 
-- [ ] Add question categories, and "Human provided" and "AI evaluated" satisfaction as separate charts. With seeded data, `human_feedback` and `ai_sentiment` are separate objects with the exact seeded counts.
+- [x] Add question categories, and "Human provided" and "AI evaluated" satisfaction as separate charts. With seeded data, `human_feedback` and `ai_sentiment` are separate objects with the exact seeded counts.
 - [ ] Add calls and tokens used today per model against its limit. Opening the page calls `score_pending(idle_minutes=0)` in the background.
 - [ ] Polish at 1280 px and 375 px, with data and empty. Check the live page. Commit.
 
@@ -410,7 +412,7 @@ These replace anything different in Tasks 1 to 6.
 **KB eval built early, on 30 Dec:** `evals/kb_questions.json`, `evals/run_kb.py`, `backend/app/evals.py`, results in `evals/results/`, and the deploy gate (`evals/check_gate.py`, the pre-push hook, `.github/workflows/checks.yml`, `autoDeployTrigger: checksPass` in `render.yaml`). First run 26 of 30, sixth run 30 of 30.
 
 - [ ] The job-match eval is part of Task 9, on 1 Jan.
-- The 30 questions are a dev set. The held-out set (`evals/kb_questions_held_out.json`) ran once and scored 14 of 15. Never rerun it or tune on it.
+- The 30 questions are a dev set. The held-out set (`evals/kb_questions_held_out.json`) ran once per design: 14 of 15 on the old one, then once on the live one. The script refuses a third run. Never tune on it.
 - [ ] Rerun the KB eval after any change to the prompt, KB, source check or models. The gate enforces this.
 
 ---

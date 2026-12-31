@@ -1,6 +1,6 @@
-import { getTracedChats, getTraces, type Check, type Problem, type Search, type Step, type Trace } from '../api'
+import { getTracedChats, getTraces, type Check, type Problem, type Search, type Step, type Trace, type TracedConversation } from '../api'
 import { Badge, Loaded, useLoad } from './parts'
-import { CHECKS, REASONS, ROUTES, STAGES, count, say, seconds, source, usd, when } from './words'
+import { CATEGORIES, CHECKS, MOODS, REASONS, ROUTES, STAGES, count, say, seconds, source, usd, when } from './words'
 
 const FILTERS: { key: Problem | ''; label: string }[] = [
   { key: '', label: 'All' }, { key: 'blocked', label: 'Blocked' }, { key: 'fallbacks', label: 'Fallback' },
@@ -64,6 +64,8 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
       <p className="reply">{t.reply}</p>
       <dl>
         <dt>Route</dt><dd>{say(ROUTES, t.route)}{t.sorted_by === 'keywords' && ' (sorted by keywords, no model was free)'}</dd>
+        <dt>Category</dt><dd>{say(CATEGORIES, t.category)}</dd>
+        <dt>Feedback</dt><dd>{t.feedback ? <span className="who human">Human provided: {MOODS[t.feedback]}</span> : 'No button pressed'}</dd>
         <dt>Answered by</dt><dd>{answeredBy(t)}</dd>
         {t.jobs && <><dt>Jobs</dt><dd>{t.jobs.used_resume ? 'Searched with the resume profile' : 'Searched without a resume'} and “{t.jobs.keywords.join('”, “')}”. Found {t.jobs.found}, showed {t.jobs.shown}{t.jobs.ranked ? '' : ', not ranked because no model could'}</dd></>}
         <dt>Fallback</dt>
@@ -85,6 +87,14 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         </table></div>
       )}
     </details>
+  )
+}
+
+function ChatSentiment({ chat }: { chat: TracedConversation }) {
+  const guess = chat.ai_sentiment
+  if (!guess) return null
+  return (
+    <p className="card"><span className="who ai">AI evaluated: {MOODS[guess.value]}</span> {guess.reason}{!guess.counted && ' Not counted, because this person gave feedback.'}</p>
   )
 }
 
@@ -119,7 +129,10 @@ export default function Conversations({ days, only, id, onOnly, onOpen, onSigned
             </ul>
             <section aria-label="Traces">
               <Loaded state={traces}>
-                {(chat) => chat && chat.messages.map((t, i) => <TraceCard key={t.id} trace={t} open={i === interesting(chat.messages)} />)}
+                {(chat) => chat && <>
+                  <ChatSentiment chat={chat} />
+                  {chat.messages.map((t, i) => <TraceCard key={t.id} trace={t} open={i === interesting(chat.messages)} />)}
+                </>}
               </Loaded>
             </section>
           </div>

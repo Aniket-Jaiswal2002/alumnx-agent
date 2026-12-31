@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Message, Reply } from '../api'
 import { UPLOADED, type Pending } from './ChatPage'
+import FeedbackBar from './FeedbackBar'
 import JobCard from './JobCard'
 
 const LINK = /(https?:\/\/[^\s)]+[^\s).,]|[\w.+-]+@[\w-]+\.[\w.]*\w)/g
@@ -32,6 +33,7 @@ function ReplyBubble({ reply }: { reply: Reply }) {
         )}
         <Time at={reply.created_at} />
       </footer>
+      {reply.kind !== 'error' && <FeedbackBar messageId={reply.id} given={reply.feedback} />}
     </article>
   )
 }

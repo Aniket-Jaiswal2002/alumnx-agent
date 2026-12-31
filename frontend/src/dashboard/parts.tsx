@@ -1,24 +1,34 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { SignedOut } from '../api'
 
-/** Load data, and reload when `key` changes. */
-export function useLoad<T>(load: () => Promise<T>, key: string, onSignedOut: () => void) {
+const AGAIN_MS = 3000
+
+/** Load data, and reload when `key` changes. While `unfinished` says so, load it again quietly every few seconds. */
+export function useLoad<T>(load: () => Promise<T>, key: string, onSignedOut: () => void, unfinished?: (data: T) => boolean) {
   const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key: '' })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, [key])
   useEffect(() => {
     let current = true
-    run().then(
-      (data) => current && setState({ key, data }),
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const load = () => run().then(
+      (data) => {
+        if (!current) return
+        setState({ key, data })
+        if (unfinished?.(data)) timer = setTimeout(load, AGAIN_MS)
+      },
       (e) => {
         if (!current) return
         if (e instanceof SignedOut) onSignedOut()
         else setState({ key, error: e.message })
       },
     )
+    load()
     return () => {
       current = false
+      clearTimeout(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, key, onSignedOut])
   return state.key === key ? state : { key }
 }
@@ -48,6 +58,23 @@ export function Columns({ data, max, name }: { data: Column[]; max?: number; nam
           <span className="x" aria-hidden="true">{d.label}</span>
         </li>
       ))}
+    </ul>
+  )
+}
+
+/** Named rows with a bar each. The count and share are always written out, so nothing depends on colour or length. */
+export function Bars({ rows, unit }: { rows: { name: string; value: number }[]; unit: string }) {
+  const total = rows.reduce((sum, r) => sum + r.value, 0)
+  return (
+    <ul className="bars">
+      {rows.map((r) => {
+        const share = total ? Math.round((r.value / total) * 100) : 0
+        return (
+          <li key={r.name} aria-label={`${r.name}: ${r.value} of ${total} ${unit}, ${share}%`}>
+            <span>{r.name}</span><span className="track"><i style={{ width: `${share}%` }} /></span><b>{r.value}</b><small>{share}%</small>
+          </li>
+        )
+      })}
     </ul>
   )
 }

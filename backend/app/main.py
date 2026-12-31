@@ -14,6 +14,7 @@ from .jobs.portal import JobsClient
 from .jobs.rank import Jobs
 from .kb import load_sections
 from .retrieval import Retriever, sync_chunks
+from .sentiment import Sentiment
 from .services import build_llm
 from .store import Store
 
@@ -35,7 +36,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         url = settings.alumnx_mcp_url
         app.state.jobs = Jobs(llm, JobsClient(url), app.state.store) if url else None
         app.state.chat = Chat(llm, load_sections(), Retriever(pool, llm), app.state.jobs)
+        app.state.sentiment = Sentiment(pool, llm)
         yield
+        await app.state.sentiment.stop()
         await pool.close()
 
     app = FastAPI(title="Alumnx agent", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

@@ -1,6 +1,6 @@
-import { getBudget, getEvals, getSummary, type Budget, type Problem } from '../api'
-import { Columns, Loaded, useLoad } from './parts'
-import { REASONS, STAGES, count, say, seconds, source, usd, when } from './words'
+import { getBudget, getEvals, getSummary, type Budget, type Mood, type Problem } from '../api'
+import { Bars, Columns, Loaded, useLoad } from './parts'
+import { CATEGORIES, MOODS, REASONS, STAGES, count, say, seconds, source, usd, when } from './words'
 
 const PROBLEMS: { key: Problem; label: string; help: string }[] = [
   { key: 'blocked', label: 'Blocked answers', help: 'The quote failed the source check, so the user got a refusal instead' },
@@ -8,6 +8,10 @@ const PROBLEMS: { key: Problem; label: string; help: string }[] = [
   { key: 'timeouts', label: 'Timeouts', help: 'Messages where a model took too long' },
   { key: 'busy', label: 'Busy replies', help: 'No model could answer, so the user got a knowledge base extract or “ask again”' },
 ]
+
+const moods = (m: Mood) => (['happy', 'neutral', 'not_happy'] as const).map((k) => ({ name: MOODS[k], value: m[k] }))
+const some = (m: Mood) => m.happy + m.neutral + m.not_happy > 0
+
 function KeyBudget({ budget: b }: { budget: Budget }) {
   const used = Math.min(100, Math.round((b.spent_usd / b.budget_usd) * 100))
   return (
@@ -28,14 +32,14 @@ function KeyBudget({ budget: b }: { budget: Budget }) {
 type Props = { days: number; onProblem: (p: Problem) => void; onAccuracy: () => void; onSignedOut: () => void }
 
 export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Props) {
-  const summary = useLoad(() => getSummary(days), `summary-${days}`, onSignedOut)
+  const summary = useLoad(() => getSummary(days), `summary-${days}`, onSignedOut, (s) => s.scoring)
   const evals = useLoad(getEvals, 'evals', onSignedOut)
   const budget = useLoad(getBudget, 'budget', onSignedOut)
   const latest = evals.data?.runs.find((r) => r.kind === 'kb')
   const heldOut = evals.data?.runs.find((r) => r.kind === 'kb_held_out')
   return (
     <Loaded state={summary}>
-      {({ totals: t, days: byDay, stages, reasons }) => (
+      {({ totals: t, days: byDay, stages, reasons, ...s }) => (
         <>
           <section className="tiles" aria-label="Totals">
             <div className="tile"><span>Estimated cost</span><strong>{usd(t.cost_usd)}</strong><small>{usd(t.messages ? t.cost_usd / t.messages : 0)} a message</small></div>
@@ -51,6 +55,24 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
                 <span>{p.label}</span><strong>{count(t[p.key])}</strong><small>{p.help}{t[p.key] ? ' ›' : ''}</small>
               </button>
             ))}
+          </section>
+          <div className="pair">
+            <section className="card human" aria-labelledby="human">
+              <h2 id="human">Human provided</h2>
+              <p className="note">What people pressed under a reply.</p>
+              {some(s.human_feedback) ? <Bars rows={moods(s.human_feedback)} unit="ratings" /> : <p>Nobody has rated a reply in this period.</p>}
+            </section>
+            <section className="card ai" aria-labelledby="ai">
+              <h2 id="ai">AI evaluated</h2>
+              <p className="note">A model’s guess for whole chats where nobody pressed a button. Never added to the ratings.</p>
+              {some(s.ai_sentiment) ? <Bars rows={moods(s.ai_sentiment)} unit="chats" /> : <p>No chats judged in this period.</p>}
+              <p className="note">{s.scoring ? 'The AI is judging recent chats…' : `Judging cost ${usd(s.scoring_cost_usd)}, not in the totals above.`}</p>
+            </section>
+          </div>
+          <section className="card" aria-labelledby="categories">
+            <h2 id="categories">Question categories</h2>
+            {s.categories.length === 0 ? <p className="note">No questions in this period yet.</p>
+              : <Bars rows={s.categories.map((c) => ({ name: say(CATEGORIES, c.category), value: c.count }))} unit="questions" />}
           </section>
           {budget.data && <KeyBudget budget={budget.data} />}
           <section className="card">

@@ -102,6 +102,25 @@ class Store:
         )
         return _message(row) if row else None
 
+    async def rate(self, browser_id: UUID, message_id: UUID, value: str | None) -> bool:
+        """Save, change or (with None) take back what a person thought of a reply. False if it isn't their reply."""
+        async with self._pool.acquire() as db, db.transaction():
+            conversation = await db.fetchval(
+                "select c.id from messages m join conversations c on c.id = m.conversation_id "
+                "where m.id = $1 and m.role = 'assistant' and c.browser_id = $2", message_id, browser_id,
+            )
+            if conversation is None:
+                return False
+            if value is None:
+                await db.execute("delete from feedback where message_id = $1", message_id)
+            else:
+                await db.execute(
+                    "insert into feedback (message_id, conversation_id, value) values ($1, $2, $3) "
+                    "on conflict (message_id) do update set value = excluded.value, created_at = now()",
+                    message_id, conversation, value,
+                )
+        return True
+
     async def add_question(self, conversation_id: UUID, id: UUID, text: str) -> None:
         title = " ".join(text.split())
         if len(title) > TITLE_CHARS:

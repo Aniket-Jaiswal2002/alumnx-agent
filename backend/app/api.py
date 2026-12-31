@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 from weakref import WeakValueDictionary
 
@@ -120,6 +120,17 @@ async def upload_resume(id: UUID, request: Request, conversation: Conversation, 
     return await _respond(request, conversation, browser, id, UPLOADED, match)
 
 
+class Feedback(BaseModel):
+    value: Literal["happy", "neutral", "not_happy"] | None  # null takes it back
+
+
+@router.put("/messages/{message_id}/feedback")
+async def give_feedback(message_id: UUID, body: Feedback, request: Request, browser: Browser):
+    if not browser or not await request.app.state.store.rate(browser, message_id, body.value):
+        raise HTTPException(404, "Message not found")
+    return {"value": body.value}
+
+
 async def _check_rate(store, browser: UUID) -> None:
     if await store.sent_since(browser, WINDOW_MINUTES) >= MESSAGES_PER_WINDOW:
         raise HTTPException(429, "You've sent a lot of messages. Please wait a few minutes and try again.")
@@ -146,4 +157,6 @@ async def _respond(request: Request, conversation: UUID, browser: UUID, question
             log.exception("Reply failed")
             reply = Reply(kind="error", content="Something went wrong on my side. Please try that again.",
                           trace={"answered_by": "crashed"})
-        return await store.add_reply(conversation, question_id, reply)
+        saved = await store.add_reply(conversation, question_id, reply)
+    await request.app.state.sentiment.start()  # other chats that have gone quiet. It runs in the background
+    return saved

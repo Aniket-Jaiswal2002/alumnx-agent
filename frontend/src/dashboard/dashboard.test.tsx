@@ -9,11 +9,16 @@ const SUMMARY = {
   days: [{ day: '2026-12-30', messages: 8, cost_usd: 0.016 }],
   stages: [{ stage: 'answer', provider: 'groq', model: 'openai/gpt-oss-120b', calls: 5, failed: 1, avg_ms: 500, tokens: 40000, cost_usd: 0.01 }],
   reasons: [{ reason: 'overloaded', count: 2 }],
+  today: { messages: 2, cost_usd: 0.004, avg_ms: 3000 },
+  categories: [{ category: 'programs_fees', count: 5 }, { category: 'jobs', count: 2 }],
+  human_feedback: { happy: 3, neutral: 1, not_happy: 0 }, ai_sentiment: { happy: 1, neutral: 4, not_happy: 2 },
+  satisfaction_days: [{ day: '2026-12-30', human: { happy: 3, neutral: 1, not_happy: 0 }, ai: { happy: 1, neutral: 4, not_happy: 2 } }],
+  scoring_cost_usd: 0.0003, scoring: false,
 }
 const CHAT = { ...none, blocked: 1, id: 'c1', title: 'Mentorship size?', last: '2026-12-30T10:00:00Z', messages: 1, tokens: 9000, cost_usd: 0.002 }
 const TRACE = {
   ...none, blocked: 1, fallbacks: 1, id: 'm1', at: CHAT.last, question: 'How many people join?', reply: "That's not in the knowledge base.", kind: 'refusal',
-  category: 'other', sources: [], route: 'kb', sorted_by: 'model', answered_by: 'model', ms: 3100, tokens: 9000, cost_usd: 0.002,
+  category: 'other', feedback: 'not_happy', sources: [], route: 'kb', sorted_by: 'model', answered_by: 'model', ms: 3100, tokens: 9000, cost_usd: 0.002,
   check: { result: 'blocked', reason: 'quote_not_found', quote: 'limited to 50 leaders', section_ids: ['S3.2'], draft: 'Fifty leaders.' },
   search: { query: 'mentorship group size', by: 'keywords only', chunks: [
     { id: 'S3.1#1', path: 'Our programs > Accelerator', vector_rank: null, keyword_rank: null },
@@ -30,7 +35,7 @@ const EVALS = { runs: [
   { ...RUN, results: [{ id: 'a', type: 'answerable', question: 'What is week 4?', outcome: 'refused', problem: 'Refused, although the answer is there', answer: 'x', cited: [], check: TRACE.check }, { id: 'b', outcome: 'passed', question: 'Fine?' }] },
   { ...RUN, id: 'f1', kind: 'kb_full', passed: 28, searched: 0, per_query: { input: 7000, cached: 0, output: 300, cost: 0.0022 }, results: [] },
   { ...RUN, id: 'r1', passed: 26, unsupported: 1 },
-  { ...RUN, id: 'h1', kind: 'kb_held_out', total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
+  { ...RUN, id: 'h1', kind: 'kb_held_out', searched: null, total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
 ] }
 
 const BUDGET = { budget_usd: 0.55, spent_usd: 0.11, left_usd: 0.44, stop_at_usd: 0.495, stopped: false, source: 'the Alumnx usage page', checked_at: CHAT.last }
@@ -48,7 +53,7 @@ beforeEach(() => {
     }
     if (!signedIn) return json({ detail: 'no' }, 401)
     if (url.includes('/summary')) return json(SUMMARY)
-    if (url.includes('/conversations/c1')) return json({ id: 'c1', title: CHAT.title, messages: [TRACE] })
+    if (url.includes('/conversations/c1')) return json({ id: 'c1', title: CHAT.title, messages: [TRACE], ai_sentiment: { value: 'neutral', reason: 'No clear sign.', counted: false } })
     if (url.includes('/conversations?')) return json(url.endsWith('only=busy') ? [] : [CHAT])
     if (url.includes('/evals')) return json(EVALS)
     if (url.includes('/budget')) return json(budget)
@@ -117,7 +122,7 @@ test('accuracy shows the latest score, the failed questions and the history', as
   expect(screen.getAllByText('Failed questions (1)')).toHaveLength(2)
   expect(screen.getByRole('heading', { name: 'Is it ₹999?' })).toBeInTheDocument()
   expect(screen.getAllByText('Score history')).toHaveLength(1)
-  expect(screen.getByText(/Run once only, before the switch to search/)).toBeInTheDocument()
+  expect(screen.getByText(/Asked once, before the switch to search/)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'What is week 4?' })).toBeInTheDocument()
   expect(screen.queryByText('Fine?')).not.toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'Score of each run' })).getAllByRole('listitem').map((l) => l.querySelector('.cap')?.textContent)).toEqual(['26', '29'])
@@ -150,4 +155,47 @@ test('health says when the Alumnx key has stopped, and shows nothing without tha
   render(<DashboardPage />)
   await screen.findByRole('region', { name: 'Totals' })
   expect(screen.queryByRole('region', { name: 'Alumnx key budget' })).not.toBeInTheDocument()
+})
+
+test('health keeps what people said apart from what the AI judged', async () => {
+  render(<DashboardPage />)
+  const human = await screen.findByRole('region', { name: 'Human provided' })
+  const ai = screen.getByRole('region', { name: 'AI evaluated' })
+  const row = (box: HTMLElement, name: string) => within(box).getByRole('listitem', { name })
+  expect(row(human, 'Happy: 3 of 4 ratings, 75%')).toBeInTheDocument()
+  expect(row(human, 'Not happy: 0 of 4 ratings, 0%')).toBeInTheDocument()
+  expect(row(ai, 'Neutral: 4 of 7 chats, 57%')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Question categories' })).getByRole('listitem', { name: 'Programs and fees: 5 of 7 questions, 71%' })).toBeInTheDocument()
+})
+
+test('health asks again while the AI is still judging chats', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const before = { ...SUMMARY }
+  Object.assign(SUMMARY, { scoring: true })
+  render(<DashboardPage />)
+  await screen.findByText(/judging recent chats/)
+  Object.assign(SUMMARY, before, { ai_sentiment: { happy: 2, neutral: 4, not_happy: 2 } })
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(await screen.findByRole('listitem', { name: 'Happy: 2 of 8 chats, 25%' })).toBeInTheDocument()
+  expect(screen.queryByText(/judging recent chats/)).not.toBeInTheDocument()
+  Object.assign(SUMMARY, before)
+  vi.useRealTimers()
+})
+
+test('a trace shows the person’s rating and the AI’s view apart', async () => {
+  location.hash = '#conversations//c1'
+  render(<DashboardPage />)
+  expect(await screen.findByText('Human provided: Not happy')).toBeInTheDocument()
+  expect(screen.getByText(/AI evaluated: Neutral/).closest('p')).toHaveTextContent('No clear sign. Not counted, because this person gave feedback.')
+})
+
+test('accuracy shows both held-out runs, each with the design it tested', async () => {
+  const old = EVALS.runs.find((r) => r.id === 'h1')!
+  EVALS.runs.unshift({ ...old, id: 'h2', passed: 13, searched: 11, results: [] })
+  location.hash = '#accuracy'
+  render(<DashboardPage />)
+  const table = await screen.findByRole('table', { name: 'Held-out runs' })
+  expect(table).toHaveTextContent('Best 4 parts (live)13 of 15')
+  expect(table).toHaveTextContent('Whole knowledge base (old design)14 of 15')
+  EVALS.runs.shift()
 })
