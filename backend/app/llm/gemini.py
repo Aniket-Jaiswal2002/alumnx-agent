@@ -49,6 +49,7 @@ class Gemini:
                 config=types.GenerateContentConfig(
                     system_instruction="\n\n".join(m["content"] for m in messages if m["role"] == "system") or None,
                     thinking_config=types.ThinkingConfig(thinking_level="low"),
+                    temperature=0,
                     max_output_tokens=MAX_OUTPUT_TOKENS * 2,
                     response_mime_type="application/json",
                     response_json_schema=schema.model_json_schema(),

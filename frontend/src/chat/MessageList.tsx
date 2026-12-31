@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Message, Reply } from '../api'
-import type { Pending } from './ChatPage'
+import { UPLOADED, type Pending } from './ChatPage'
+import JobCard from './JobCard'
 
 const LINK = /(https?:\/\/[^\s)]+[^\s).,]|[\w.+-]+@[\w-]+\.[\w.]*\w)/g
 
@@ -21,6 +22,7 @@ function ReplyBubble({ reply }: { reply: Reply }) {
   return (
     <article className="bubble in">
       <p>{withLinks(reply.content)}</p>
+      {reply.jobs.length > 0 && <ul className="jobs" aria-label="Jobs">{reply.jobs.map((j) => <JobCard key={j.url} job={j} />)}</ul>}
       {sources.length > 0 && (
         <p className="source">{sources.length > 1 ? 'Sources' : 'Source'}: {sources.map((s) => s.title).join(', ')}</p>
       )}
@@ -39,12 +41,15 @@ type Props = { messages: Message[]; pending: Pending | null; onRetry: () => void
 export default function MessageList({ messages, pending, onRetry, onAskAgain, children }: Props) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
+    const reply = messages.at(-1)
+    // A list of jobs is longer than the screen, and the best one is at its top.
+    if (!pending && reply?.role === 'assistant' && reply.jobs.length > 0) end.current?.previousElementSibling?.scrollIntoView({ block: 'start' })
+    else end.current?.scrollIntoView({ block: 'end' })
   }, [messages, pending])
 
   const last = messages.at(-1)
   const question = messages.at(-2)
-  const askAgain = !pending && last?.role === 'assistant' && last.kind === 'error' && question?.role === 'user'
+  const askAgain = !pending && last?.role === 'assistant' && last.kind === 'error' && question?.role === 'user' && question.content !== UPLOADED
 
   return (
     <div className="messages" role="log" aria-label="Messages" tabIndex={0}>

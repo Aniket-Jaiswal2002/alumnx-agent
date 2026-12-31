@@ -32,6 +32,11 @@ def _message(row: asyncpg.Record) -> dict:
     return message
 
 
+def _titles(jobs: list[dict] | None) -> str:
+    """The cards are not part of the text, so the model needs to be told which jobs were shown."""
+    return "".join(f"\n- {j['title']}" + (f" at {j['company']}" if j["company"] else "") for j in jobs or [])
+
+
 class Store:
     def __init__(self, pool: asyncpg.Pool):
         self._pool = pool
@@ -64,11 +69,19 @@ class Store:
 
     async def recent(self, conversation_id: UUID, limit: int, before: UUID) -> list[dict]:
         rows = await self._pool.fetch(
-            "select role, content, kind from messages where conversation_id = $1 and kind is distinct from 'error' "
+            "select role, content, kind, meta -> 'jobs' as jobs from messages where conversation_id = $1 and kind is distinct from 'error' "
             "and created_at < (select created_at from messages where id = $3) "
             "order by created_at desc limit $2", conversation_id, limit, before,
         )
-        return [dict(r) for r in reversed(rows)]
+        return [{"role": r["role"], "content": r["content"] + _titles(r["jobs"]), "kind": r["kind"]} for r in reversed(rows)]
+
+    async def save_profile(self, conversation_id: UUID, profile: dict) -> None:
+        async with self._pool.acquire() as db, db.transaction():
+            await db.execute("delete from resume_profiles where conversation_id = $1", conversation_id)
+            await db.execute("insert into resume_profiles (conversation_id, profile) values ($1, $2)", conversation_id, profile)
+
+    async def profile(self, conversation_id: UUID) -> dict | None:
+        return await self._pool.fetchval("select profile from resume_profiles where conversation_id = $1", conversation_id)
 
     async def sent_since(self, browser_id: UUID, minutes: int) -> int:
         return await self._pool.fetchval(

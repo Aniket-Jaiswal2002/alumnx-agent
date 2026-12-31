@@ -28,16 +28,18 @@ function Kind({ runs }: { runs: EvalRun[] }) {
   const [latest] = runs
   const failed = latest.results?.filter((r) => r.outcome !== 'passed') ?? []
   const heldOut = latest.kind === 'kb_held_out'
+  const jobs = latest.kind === 'jobs'
   return (
     <>
       <section className="tiles" aria-label={NAMES[latest.kind] ?? latest.kind}>
         <div className="tile"><span>{NAMES[latest.kind] ?? latest.kind}</span><strong>{latest.passed} of {latest.total}</strong><small>{when(latest.at)} IST</small></div>
-        <div className="tile"><span>Unsupported answers</span><strong>{latest.unsupported ?? '–'}</strong><small>claims the knowledge base doesn’t back</small></div>
+        <div className="tile"><span>Unsupported answers</span><strong>{latest.unsupported ?? '–'}</strong><small>{jobs ? 'reasons that name a skill not in the resume' : 'claims the knowledge base doesn’t back'}</small></div>
         <div className="tile"><span>Typical reply time</span><strong>{seconds(latest.median_ms)}</strong><small>{latest.asked_again ? `${latest.asked_again} asked again after the model was busy` : 'every question answered first time'}</small></div>
         <div className="tile"><span>Model tested</span><strong className="small">{model(latest.model)}</strong><small>no fallback, {usd(latest.cost_usd)} for the run{heldOut && '. Run once only, before the switch to search'}</small></div>
       </section>
       <section className="card">
-        <h2>{failed.length ? `Failed questions (${failed.length})` : 'No failed questions'}</h2>
+        <h2>{failed.length ? `Failed questions (${failed.length})` : jobs ? 'No failed cases' : 'No failed questions'}</h2>
+        {jobs && <p className="note">Four made-up resumes and saved lists of real jobs. The jobs that must and must not appear were chosen before the first run.</p>}
         {failed.map((r) => (
           <article className="failure" key={r.id}>
             <h3>{r.question}</h3>
@@ -49,8 +51,8 @@ function Kind({ runs }: { runs: EvalRun[] }) {
       </section>
       {!heldOut && <section className="card">
         <h2>Score history</h2>
-        <p className="note">Every run on record, oldest first, out of {latest.total}. A new version is deployed only if its test scored at least 28 with no unsupported answers.</p>
-        <Columns name="Score of each run" max={latest.total} data={[...runs].reverse().map((r) => ({
+        <p className="note">Every run on record, oldest first, out of {latest.total}. {jobs ? 'A new version is deployed only if every case passes.' : 'A new version is deployed only if its test scored at least 28 with no unsupported answers.'}</p>
+        <Columns name={jobs ? 'Score of each job match run' : 'Score of each run'} max={latest.total} data={[...runs].reverse().map((r) => ({
           key: r.id, value: r.passed, label: when(r.at).replace(',', ''), tip: `${when(r.at)}: ${r.passed} of ${r.total}, ${r.unsupported} unsupported`,
         }))} />
         <details><summary>All runs as a table</summary>

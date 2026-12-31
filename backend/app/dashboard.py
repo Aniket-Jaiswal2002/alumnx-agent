@@ -158,7 +158,7 @@ async def conversation(request: Request, conversation_id: UUID):
             "id": str(t["id"]), "at": t["created_at"].isoformat(), "question": t["question"], "reply": t["reply"],
             "kind": t["kind"], "category": t["category"], "sources": t["meta"].get("sources", []),
             "route": trace.get("route"), "sorted_by": trace.get("sorted_by"), "answered_by": trace.get("answered_by"),
-            "check": trace.get("check"), "search": trace.get("search"), "private": trace.get("private", False), "ms": t["ms"], "tokens": t["tokens"], "cost_usd": t["cost_usd"],
+            "check": trace.get("check"), "search": trace.get("search"), "jobs": trace.get("jobs"), "private": trace.get("private", False), "ms": t["ms"], "tokens": t["tokens"], "cost_usd": t["cost_usd"],
             "blocked": t["blocked"], "fallbacks": t["fallbacks"], "timeouts": t["timeouts"], "busy": t["busy"],
             "steps": [
                 {k: v for k, v in s.items() if k not in ("message_id", "created_at")}

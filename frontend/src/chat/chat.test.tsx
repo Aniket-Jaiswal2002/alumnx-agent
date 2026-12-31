@@ -132,3 +132,47 @@ test('when the models are busy, Ask again sends the question once more as a new 
   expect(ids[1]).not.toBe(ids[0]) // the same id would return the saved busy reply
   expect(screen.queryByRole('button', { name: 'Ask again' })).not.toBeInTheDocument()
 })
+
+const JOB = {
+  title: 'AI Engineer', company: 'Acme', location: 'Pune, India | India', mode: 'hybrid', experience: '2-5 yrs', url: 'https://alumnx.com/jobs/j1',
+  score: 85, matched_skills: ['Python', 'RAG'], gap: 'Kafka', why: 'It uses your RAG work.',
+}
+const JOBS = { ...ANSWER, id: 'j1', kind: 'jobs', content: 'Here is the job that fits best:', sources: [], jobs: [JOB] }
+const resume = new File(['%PDF-1.4'], 'asha-private-name.pdf', { type: 'application/pdf' })
+const upload = (file: File) => userEvent.upload(screen.getByLabelText('Resume file'), file)
+
+test('an uploaded resume shows jobs with reasons, and its file name is not sent', async () => {
+  let asked = ''
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).includes('/resume?id=')) { asked = String(url) + JSON.stringify(init!.headers); return json(JOBS) }
+    return json(init?.method === 'POST' ? { id: 'c1' } : [])
+  })
+  render(<ChatPage />)
+  await upload(resume)
+  const card = await screen.findByRole('listitem')
+  const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock
+  expect((scrolled.contexts.at(-1) as Element).textContent).toContain('fits best') // the best job first, not the end of the list
+  expect(scrolled.calls.at(-1)).toEqual([{ block: 'start' }])
+  for (const text of ['Acme · Pune, India / India · hybrid · 2-5 yrs', 'It uses your RAG work.', 'Python, RAG', 'Kafka', 'Strong match']) expect(card).toHaveTextContent(text)
+  const link = within(card).getByRole('link', { name: 'AI Engineer' })
+  expect(link).toHaveAttribute('href', JOB.url)
+  expect(link).toHaveAttribute('target', '_blank')
+  expect(within(log()).getByText('Uploaded a resume')).toBeInTheDocument()
+  expect(asked).not.toContain('asha')
+})
+
+test('a file the server cannot read gives its message and no Retry', async () => {
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).includes('/resume') ? json({ detail: "I couldn't read any text in that file." }, 422) : json(init?.method === 'POST' ? { id: 'c1' } : []))
+  render(<ChatPage />)
+  await upload(resume)
+  expect(await screen.findByRole('alert')).toHaveTextContent("I couldn't read any text")
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+})
+
+test('a file over 5 MB is stopped before it is sent', async () => {
+  render(<ChatPage />)
+  await upload(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('over 5 MB')
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('resume'))).toBe(false)
+})

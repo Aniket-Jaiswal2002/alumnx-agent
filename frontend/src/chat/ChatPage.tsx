@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ApiError, createConversation, getConversation, listConversations, sendMessage,
+  ApiError, createConversation, getConversation, listConversations, sendMessage, uploadResume,
   type ConversationSummary, type Message,
 } from '../api'
 import Composer from './Composer'
 import ConversationList from './ConversationList'
 import MessageList from './MessageList'
 
-export type Pending = { id: string; text: string; at: string; error: string | null }
+export type Pending = { id: string; text: string; at: string; error: string | null; file?: File }
+
+export const UPLOADED = 'Uploaded a resume' // the server saves the same words
+const MAX_BYTES = 5 * 1024 * 1024
 
 const STARTERS = ['What does the AI FDE Accelerator cost?', 'Who teaches the programs?', 'Find AI Engineer jobs']
 const explain = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
@@ -22,6 +25,7 @@ export default function ChatPage() {
   // Changes whenever another chat is opened, so late replies can tell they are no longer on screen.
   const view = useRef(0)
   const active = useRef<string | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
 
   const refreshList = useCallback(() => {
     listConversations().then(setConversations, () => {})
@@ -50,10 +54,11 @@ export default function ChatPage() {
   }
 
   // Retry passes the same messageId, so the server can tell it already has the message.
-  async function send(text: string, messageId: string = crypto.randomUUID()) {
+  async function send(text: string, messageId: string = crypto.randomUUID(), file?: File) {
     const mine = view.current
     const at = new Date().toISOString()
-    setPending({ id: messageId, text, at, error: null })
+    setNotice('')
+    setPending({ id: messageId, text, at, error: null, file })
     let id = active.current
     try {
       if (!id) {
@@ -63,7 +68,7 @@ export default function ChatPage() {
           setActiveId(id)
         }
       }
-      const reply = await sendMessage(id, text, messageId)
+      const reply = file ? await uploadResume(id, file, messageId) : await sendMessage(id, text, messageId)
       if (view.current === mine) {
         setMessages((m) => [...m, { id: `sent-${reply.id}`, role: 'user', content: text, created_at: at }, reply])
         setPending(null)
@@ -72,8 +77,18 @@ export default function ChatPage() {
       }
       refreshList()
     } catch (e) {
-      if (view.current === mine) setPending({ id: messageId, text, at, error: explain(e) })
+      if (view.current !== mine) return
+      if (file && e instanceof ApiError && [413, 422].includes(e.status)) {
+        setPending(null) // the same file would fail again
+        setNotice(e.message)
+      } else setPending({ id: messageId, text, at, error: explain(e), file })
     }
+  }
+
+  function upload(file: File | undefined) {
+    if (!file) return
+    if (file.size > MAX_BYTES) setNotice('That file is over 5 MB. Please upload a smaller one.')
+    else void send(UPLOADED, undefined, file)
   }
 
   const waiting = pending !== null && pending.error === null
@@ -93,7 +108,7 @@ export default function ChatPage() {
             <p>{waiting ? 'typing…' : 'Programs, careers and jobs'}</p>
           </div>
         </header>
-        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id)} onAskAgain={(text) => send(text)}>
+        <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id, pending.file)} onAskAgain={(text) => send(text)}>
           {empty && (
             <section className="welcome">
               <h2>Ask me about Alumnx AI Labs</h2>
@@ -101,11 +116,16 @@ export default function ChatPage() {
               {STARTERS.map((q) => (
                 <button key={q} onClick={() => send(q)}>{q}</button>
               ))}
+              <button onClick={() => picker.current?.click()}>Upload my resume and find jobs</button>
             </section>
           )}
           {notice && <p className="notice" role="alert">{notice}</p>}
         </MessageList>
-        <Composer key={view.current} waiting={waiting} onSend={(text) => send(text)} />
+        <Composer key={view.current} waiting={waiting} onSend={(text) => send(text)} onUpload={() => picker.current?.click()} />
+        <input
+          ref={picker} type="file" hidden aria-label="Resume file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          onChange={(e) => { upload(e.target.files?.[0]); e.target.value = '' }}
+        />
       </main>
     </div>
   )

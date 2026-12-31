@@ -66,6 +66,7 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <dt>Route</dt><dd>{say(ROUTES, t.route)}{t.sorted_by === 'keywords' && ' (sorted by keywords, no model was free)'}</dd>
         <dt>Answered by</dt><dd>{answeredBy(t)}</dd>
         {t.private && <><dt>Privacy</dt><dd>This chat may hold personal details, so the Alumnx key was not used</dd></>}
+        {t.jobs && <><dt>Jobs</dt><dd>{t.jobs.used_resume ? 'Searched with the resume profile' : 'Searched without a resume'} and “{t.jobs.keywords.join('”, “')}”. Found {t.jobs.found}, showed {t.jobs.shown}{t.jobs.ranked ? '' : ', not ranked because no model could'}</dd></>}
         <dt>Fallback</dt>
         <dd>{switched.length === 0 ? 'None' : switched.map((s, i) => s.type === 'switch' && (
           <div key={i}>{source(s.from_model, s.from_provider)} → {source(s.to_model!, s.to_provider)}: {say(REASONS, s.reason)}</div>

@@ -3,6 +3,8 @@ from uuid import uuid4
 
 import pytest
 
+from app import evals
+
 from app.chat import Reply
 from app.evals import ROOT, fingerprint, gate, load_questions, score, sync_runs
 from app.kb import load_sections
@@ -88,3 +90,33 @@ def test_the_held_out_set_is_separate_and_never_opens_the_gate():
     assert all(s in sections for q in held_out for s in q["sections"])
     assert gate([run(passed=20), run(kind="kb_held_out", passed=15, total=15, created_at="2026-12-31T10:00:00+00:00")])
     assert gate([run(), run(kind="kb_held_out", passed=0, total=15, created_at="2026-12-31T10:00:00+00:00")]) is None
+
+
+JOB_CASE = {
+    "resume": "Python and SQL, 3 years", "profile": {"years_experience": 3}, "must_be_in_top_3": ["a"], "must_not_be_shown": ["z"],
+    "jobs": [{"id": i, "title": f"Job {i}", "skills": ["Python", "Kafka"]} for i in "abcdz"],
+}
+
+
+def cards(ids, **more):
+    return [{"url": f"https://alumnx.com/jobs/{i}", "title": f"Job {i}", "score": 80, "matched_skills": ["Python"], "why": "Your Python fits."} | more for i in ids]
+
+
+@pytest.mark.parametrize("shown, years, outcome", [
+    (cards("bca"), 3, "passed"), (cards("bcda"), 3, "wrong"), (cards("az"), 3, "wrong"), ([], 3, "no_reply"), (cards("a"), 6, "wrong"),
+    (cards("a", why="Your Kafka fits."), 3, "unsupported"), (cards("a", matched_skills=["Kafka"]), 3, "unsupported"), (cards("a", score=None), 3, "no_reply"),
+])
+def test_job_matches_are_scored(shown, years, outcome):
+    assert evals.score_jobs(JOB_CASE, shown, {"skills": ["Python"], "years_experience": years})[0] == outcome
+
+
+def test_an_invented_profile_skill_fails():
+    assert evals.score_jobs(JOB_CASE, cards("a"), {"skills": ["Rust"], "years_experience": 3})[0] == "unsupported"
+
+
+def test_the_job_gate_needs_every_case_and_this_exact_code():
+    run = {"kind": "jobs", "created_at": "2027-01-01T00:00:00+00:00", "fingerprint": evals.fingerprint(evals.job_files()), "passed": 4, "total": 4}
+    assert evals.jobs_gate([run]) is None
+    assert "3 of 4" in evals.jobs_gate([run | {"passed": 3}])
+    assert "changed" in evals.jobs_gate([run | {"fingerprint": "old"}])
+    assert evals.jobs_gate([])

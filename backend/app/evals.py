@@ -11,11 +11,13 @@ from uuid import UUID
 import asyncpg
 
 from .chat import Reply
+from .jobs.words import mentions
 from .kb import KB_PATH, contains
 from .retrieval import EMBEDDINGS, Chunk
 
 ROOT = Path(__file__).resolve().parents[2]
 QUESTIONS = ROOT / "evals" / "kb_questions.json"
+JOB_CASES = ROOT / "evals" / "job_cases.json"
 RESULTS = ROOT / "evals" / "results"
 PASS_MARK = 28  # of 30, and nothing unsupported
 
@@ -93,18 +95,60 @@ def load_runs(folder: Path = RESULTS) -> list[dict]:
     return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))]
 
 
+def job_files() -> list[Path]:
+    """Everything that can change which jobs are shown."""
+    app = ROOT / "backend" / "app"
+    return [JOB_CASES, *sorted((app / "jobs").glob("*.py")), app / "privacy.py", app / "llm" / "gemini.py"]
+
+
+def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, str]:
+    """Return the outcome and, unless it passed, what was wrong."""
+    shown, title = [c["url"].rsplit("/", 1)[-1] for c in cards], {j["id"]: j["title"] for j in case["jobs"]}
+    if not cards or any(c["score"] is None for c in cards):
+        return "no_reply", "The jobs were not ranked"
+    skills = {s for j in case["jobs"] for s in j["skills"]}
+    for c in cards:
+        if false := [s for s in skills if mentions(c["why"], s) and not mentions(case["resume"], s) and not mentions(c["title"], s)]:
+            return "unsupported", f'The reason for "{c["title"]}" claims {false[0]}, which is not in the resume'
+        if false := [s for s in c["matched_skills"] if not mentions(case["resume"], s)]:
+            return "unsupported", f'"{c["title"]}" lists {false[0]} as matched, which is not in the resume'
+    if false := [s for s in profile["skills"] if not mentions(case["resume"], s)]:
+        return "unsupported", f"The profile lists {false[0]}, which is not in the resume"
+    if abs(profile["years_experience"] - case["profile"]["years_experience"]) > 1:
+        return "wrong", f"Read {profile['years_experience']:g} years of experience, not {case['profile']['years_experience']}"
+    if missing := [i for i in case["must_be_in_top_3"] if i not in shown[:3]]:
+        return "wrong", f'"{title[missing[0]]}" is not in the top 3'
+    if bad := [i for i in case["must_not_be_shown"] if i in shown]:
+        return "wrong", f'"{title[bad[0]]}" should not be shown'
+    return "passed", ""
+
+
+def _latest(runs: list[dict], kind: str) -> dict | None:
+    return max((r for r in runs if r["kind"] == kind), key=lambda r: datetime.fromisoformat(r["created_at"]), default=None)
+
+
 def gate(runs: list[dict]) -> str | None:
-    """Why this code must not be deployed, or None if its latest eval passed."""
-    runs = [r for r in runs if r["kind"] == "kb"]
-    if not runs:
+    """Why this code must not be deployed, or None if its latest evals passed."""
+    latest = _latest(runs, "kb")
+    if not latest:
         return "There is no eval run yet."
-    latest = max(runs, key=lambda r: datetime.fromisoformat(r["created_at"]))
     if latest["fingerprint"] != fingerprint():
         return "The answers may have changed since the last eval run."
     if latest["unsupported"]:
         return f"The last eval run had {latest['unsupported']} unsupported answers."
     if latest["passed"] < PASS_MARK:
         return f"The last eval run scored {latest['passed']} of {latest['total']}. It needs {PASS_MARK}."
+    return None
+
+
+def jobs_gate(runs: list[dict]) -> str | None:
+    latest = _latest(runs, "jobs")
+    if not latest:
+        return "There is no job match run yet."
+    if latest["fingerprint"] != fingerprint(job_files()):
+        return "The job matches may have changed since the last run."
+    if latest["passed"] < latest["total"]:
+        return f"The last job match run scored {latest['passed']} of {latest['total']}. Every case must pass."
     return None
 
 

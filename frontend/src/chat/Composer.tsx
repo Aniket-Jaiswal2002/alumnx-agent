@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 
 const MAX_CHARS = 2000
 
-export default function Composer({ waiting, onSend }: { waiting: boolean; onSend: (text: string) => void }) {
+export default function Composer({ waiting, onSend, onUpload }: { waiting: boolean; onSend: (text: string) => void; onUpload: () => void }) {
   const [text, setText] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
 
@@ -28,7 +28,7 @@ export default function Composer({ waiting, onSend }: { waiting: boolean; onSend
 
   return (
     <form className="composer" onSubmit={submit}>
-      <button type="button" className="icon" aria-label="Upload resume" title="Resume upload is coming soon" disabled>
+      <button type="button" className="icon" aria-label="Upload resume" title="Upload your resume (PDF or Word)" disabled={waiting} onClick={onUpload}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.500 8.500a1.700 1.700 0 01-2.400-2.400l7.800-7.800" />
         </svg>
@@ -40,6 +40,7 @@ export default function Composer({ waiting, onSend }: { waiting: boolean; onSend
       <button type="submit" className="icon send" aria-label="Send" disabled={waiting}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-5 16-3.500-6.500L4 12z" /></svg>
       </button>
+      <p className="privacy">Resumes: we keep only your skills and experience, not the file.</p>
     </form>
   )
 }

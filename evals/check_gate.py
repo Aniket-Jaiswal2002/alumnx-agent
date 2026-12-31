@@ -9,8 +9,14 @@ if VENV and Path(sys.executable).resolve() != VENV.resolve() and Path(sys.prefix
     sys.exit(subprocess.call([str(VENV), __file__]))
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.evals import gate, load_runs  # noqa: E402
+from app.evals import gate, jobs_gate, load_runs  # noqa: E402
 
-problem = gate(load_runs())
-print(f"Eval gate: closed. {problem} Run: python evals/run_kb.py" if problem else "Eval gate: open.")
-sys.exit(bool(problem))
+runs = load_runs()
+problems = [(gate(runs), "run_kb.py"), (jobs_gate(runs), "run_jobs.py")]
+for problem, script in problems:
+    if problem:
+        print(f"Eval gate: closed. {problem} Run: python evals/{script}")
+closed = any(p for p, _ in problems)
+if not closed:
+    print("Eval gate: open.")
+sys.exit(closed)

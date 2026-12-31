@@ -9,6 +9,7 @@ from itsdangerous import BadSignature, URLSafeSerializer
 from pydantic import BaseModel
 
 from .chat import CONTEXT_MESSAGES, Reply
+from .jobs.resume import MAX_BYTES, TOO_BIG, ResumeError, extract_text
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -18,6 +19,9 @@ ONE_YEAR = 365 * 24 * 3600
 MAX_CHARS = 2000
 MESSAGES_PER_WINDOW, WINDOW_MINUTES = 20, 10
 
+UPLOADED = "Uploaded a resume"  # shown in the chat. The file name is not kept, since it often holds a name
+
+_reading = asyncio.Semaphore(2)  # reading a file is slow work on a small server
 _locks: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
 
 
@@ -82,9 +86,41 @@ async def send_message(body: NewMessage, request: Request, conversation: Convers
     if len(text) > MAX_CHARS:
         raise HTTPException(422, "Please keep messages under 2,000 characters.")
 
-    store, chat = request.app.state.store, request.app.state.chat
+    async def answer(history: list[dict], question_id: UUID) -> Reply:
+        return await request.app.state.chat.reply(text, history, conversation, question_id)
+
+    return await _respond(request, conversation, browser, body.id or uuid4(), text, answer)
+
+
+@router.post("/conversations/{conversation_id}/resume")
+async def upload_resume(id: UUID, request: Request, conversation: Conversation, browser: Browser):
+    """The file is the request body, not a form, because form uploads are written to disk. It is dropped once read."""
+    jobs = request.app.state.jobs
+    if jobs is None:
+        raise HTTPException(503, "Job search isn't switched on yet.")
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > MAX_BYTES:
+            raise HTTPException(413, TOO_BIG)
+    try:
+        async with _reading:
+            text = await asyncio.to_thread(extract_text, bytes(data))
+    except ResumeError as e:
+        raise HTTPException(422, str(e)) from None
+    finally:
+        data.clear()
+
+    async def match(history: list[dict], question_id: UUID) -> Reply:
+        return await jobs.upload(text, conversation, question_id)
+
+    return await _respond(request, conversation, browser, id, UPLOADED, match)
+
+
+async def _respond(request: Request, conversation: UUID, browser: UUID, question_id: UUID, text: str, make_reply) -> dict:
+    """Save the question, make the reply once, and save that too. A repeated id gets the saved reply."""
+    store = request.app.state.store
     async with _locks.setdefault(conversation, asyncio.Lock()):
-        question_id = body.id or uuid4()
         asked_in = await store.asked_in(question_id)
         if asked_in and asked_in != conversation:
             raise HTTPException(409, "That message could not be sent. Please type it again.")
@@ -98,7 +134,7 @@ async def send_message(body: NewMessage, request: Request, conversation: Convers
                 await store.add_question(conversation, question_id, text)
         history = await store.recent(conversation, CONTEXT_MESSAGES, before=question_id)
         try:
-            reply = await chat.reply(text, history, conversation, question_id)
+            reply = await make_reply(history, question_id)
         except Exception:
             log.exception("Reply failed")
             reply = Reply(kind="error", content="Something went wrong on my side. Please try that again.",

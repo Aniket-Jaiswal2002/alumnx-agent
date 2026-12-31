@@ -1,6 +1,6 @@
 # Alumnx agent
 
-A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from its knowledge base.
+A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from its knowledge base, and matches a resume to jobs on Alumnx Jobs.
 
 **Knowledge base:** the live "Alumnx-AI-Labs-Overview" doc linked in the participant guide, saved as `kb/alumnx-kb-2026-12-29.txt` (confirmed with the organiser on 30 Dec).
 
@@ -12,12 +12,25 @@ A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from i
 4. **Check:** code looks for the quote in the chunks that were sent. If it isn't there, the user gets "not in the knowledge base" instead.
 
 Chunks follow the knowledge base's own headings, tables are never cut, and each chunk starts with its section path. 
+
+## How a resume becomes a job list
+
+1. **Read:** the PDF or Word file is read in memory. It is never saved, and neither is its name. Email, phone and profile links are removed before any model sees the text.
+2. **Profile:** the model lists skills, years, roles and qualifications. Code drops any skill the resume doesn't mention. Only this profile is stored.
+3. **Search:** the profile goes to `search_jobs_by_resume`, and the top role and skills to `search_jobs_by_keyword`, over one MCP connection. The client can call only these two tools; `post_job` is refused and a test proves it. Sending the profile instead of the raw resume also works better: from the raw text, the job board took a 6-year engineer for a fresher.
+4. **Rank:** code removes jobs at the wrong level, then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume.
+5. **Check:** titles, companies and links always come from the job board. A reason that claims a skill the resume doesn't have is replaced.
+
+If the job board is down, the chat says so and keeps working. If only the ranking fails, jobs are shown in the board's own order.
+
+## Keys and design choices
+
 ### Which key does what
 
 | Work | Keys, in order |
 |---|---|
 | Sorting, search, answers, sentiment | Alumnx key, then our own Gemini key, then Groq |
-| Reading resumes, ranking jobs | Our own Gemini key, then Groq |
+| Reading resumes, ranking jobs (stages `resume_extract`, `rerank`) | Our own Gemini key, then Groq |
 
 **Resumes never go through the Alumnx key, because the organisers log and can read everything sent with it.** Only listed steps may use that key, and a chat message that is long, holds contact details or follows a job search skips it too. `backend/tests/test_alumnx_key.py` checks this against a stand-in server that must receive nothing.
 
@@ -37,7 +50,7 @@ Both were measured on 30 Dec 2026 with the same 30 dev questions and model:
 
 Costs add up every model call for a question, at ₹93.8 to the dollar. Gemini gives a discount on repeated text, which only the long prompt gets, and only when questions come close together. Google's free tier was slow and often busy during these runs: 14 of the 30 search questions were sorted by the keyword fallback, so times aren't compared.
 
-The current version, measured on 31 Dec through the Alumnx key: 30 of 30, about 3 seconds a question, 1,707 tokens in, 371 out, $0.00098 (₹0.09).
+The current version, measured on 31 Dec through the Alumnx key: 29 of 30, about 3 seconds a question, 1,710 tokens in, 334 out, $0.00093 (₹0.09).
 
 ## Observability
 
@@ -51,7 +64,7 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 
 ## Accuracy tests
 
-**Dev set (used for tuning): 30/30. Held-out set (never tuned on): 14/15.**
+**Dev set (used for tuning): 29/30. Job match test: 4/4. Held-out set (never tuned on): 14/15.**
 
 The held-out score is from the earlier design, with the whole knowledge base in the prompt. It hasn't been run again since the switch to search, because it is meant to be run only once.
 
@@ -74,7 +87,19 @@ Both sets go through the real chat code. The main model answers alone, with no f
 | 31 Dec, 10:44 | search, Alumnx key | 27 of 30 | 0 |
 | 31 Dec, 10:48 | search, Alumnx key | 29 of 30 | 1 |
 | 31 Dec, 10:52 | search, Alumnx key | 30 of 30 | 0 |
+| 31 Dec, 11:10 | search, Alumnx key, temperature 0 | 29 of 30 | 0 |
 
 Answers vary a little between runs of the same code.
 
-**Deploy gate:** `main` deploys only if the latest dev set run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.
+**Job match test**, `evals/job_cases.json`: 4 made-up resumes with saved lists of real jobs, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails.
+
+| Job match run, 31 Dec 2026 (UTC) | Score | What we changed next |
+|---|---|---|
+| 11:03, 11:04 | 4 of 4 twice | Plainer reasons, lower scores when a main skill is missing |
+| 11:06 | 3 of 4 | Scores moved between runs, so 30% now comes from checked skills |
+| 11:06 | 3 of 4 | A reason claimed "full stack": the model's own summary no longer counts as proof |
+| 11:06 | 0 of 4 | Our free Gemini key hit its limit. Nothing was ranked |
+| 11:07, 11:08 | 4 of 4, then 2 of 4 | Still unsteady, so the model's randomness (temperature) is now 0 |
+| 11:08, 11:09, 11:09 | 4 of 4 three times | |
+
+**Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

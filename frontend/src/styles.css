@@ -70,7 +70,17 @@ a { color: var(--link); }
 .welcome button { width: 100%; min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--accent); font-weight: 600; text-align: left; }
 .welcome button:hover { background: var(--field); }
 
-.composer { display: flex; align-items: flex-end; gap: 6px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); flex: none; background: var(--panel); }
+.jobs { display: grid; gap: 8px; margin: 8px 0 4px; list-style: none; }
+.job { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; }
+.job h3 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.job h3 a { display: inline-block; padding: 3px 0; }
+.job p + p { margin-top: 4px; }
+.job .facts { color: var(--muted); font-size: 14px; }
+.job b { font-weight: 600; }
+.job .fit { color: var(--accent); font-size: 13px; font-weight: 600; }
+
+.composer .privacy { flex-basis: 100%; color: var(--muted); font-size: 12px; text-align: center; }
+.composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); flex: none; background: var(--panel); }
 .composer textarea { flex: 1; min-width: 0; max-height: 140px; padding: 11px 14px; border: 0; border-radius: 22px; background: var(--field); color: inherit; font: inherit; font-size: 16px; line-height: 22px; resize: none; }
 .composer textarea::placeholder { color: var(--muted); }
 .send { background: var(--accent); color: #fff; }

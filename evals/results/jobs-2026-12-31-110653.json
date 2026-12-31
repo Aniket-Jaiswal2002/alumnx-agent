@@ -1,0 +1,239 @@
+{
+ "id": "c942bcd0-609d-439b-b85a-4144c03aa1c3",
+ "kind": "jobs",
+ "model": "gemini-3.1-flash-lite",
+ "key": "gemini",
+ "created_at": "2026-12-31T11:06:53.510834+00:00",
+ "fingerprint": "fa755dfb130d7897",
+ "total": 4,
+ "passed": 0,
+ "unsupported": 0,
+ "no_reply": 4,
+ "median_ms": 2046,
+ "cost_usd": 0.0008555,
+ "asked_again": 0,
+ "results": [
+  {
+   "id": "ai-engineer-3y",
+   "type": "jobs",
+   "question": "AI Engineer, Pune",
+   "outcome": "no_reply",
+   "problem": "The jobs were not ranked",
+   "answer": "My AI models are busy, so I couldn't read your resume. Please upload it again in about a minute.",
+   "cards": [],
+   "profile": {
+    "skills": [],
+    "years_experience": 0
+   },
+   "check": null,
+   "ms": 1358
+  },
+  {
+   "id": "react-fresher",
+   "type": "jobs",
+   "question": "Frontend developer, fresher, Hyderabad",
+   "outcome": "no_reply",
+   "problem": "The jobs were not ranked",
+   "answer": "Software Development Engineer Intern (None); Forward Deployed Software Engineer (None); Forward Deployed Engineer – Agentic AI (None); Associate AI Engineer (None); Associate Engineer (Associate Agentic Application Developer) (None)",
+   "cards": [
+    {
+     "title": "Software Development Engineer Intern",
+     "company": "Heizen",
+     "location": "Hyderabad, India",
+     "mode": "remote",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/32090039",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Forward Deployed Software Engineer",
+     "company": "Heizen",
+     "location": "Hyderabad, India | India",
+     "mode": "office",
+     "experience": "0-4 yrs",
+     "url": "https://alumnx.com/jobs/65625666",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Associate AI Engineer",
+     "company": "Cornerstone",
+     "location": "Hyderabad, India",
+     "mode": "office",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/cb910800",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Associate Engineer (Associate Agentic Application Developer)",
+     "company": "Qualcomm",
+     "location": "Bengaluru, India | India",
+     "mode": "",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/4840f21c",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    }
+   ],
+   "profile": {
+    "skills": [
+     "JavaScript",
+     "TypeScript",
+     "React",
+     "Next.js",
+     "HTML",
+     "CSS",
+     "Node.js",
+     "MongoDB",
+     "Git",
+     "Jest"
+    ],
+    "years_experience": 0.0,
+    "roles": [
+     "Frontend Developer",
+     "Web Developer",
+     "React Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Information Technology"
+    ],
+    "summary": "Motivated frontend developer with project experience in React, TypeScript, and Next.js and recent internship experience."
+   },
+   "check": null,
+   "ms": 2717
+  },
+  {
+   "id": "data-analyst-5y",
+   "type": "jobs",
+   "question": "Data Analyst, Bengaluru",
+   "outcome": "no_reply",
+   "problem": "The jobs were not ranked",
+   "answer": "My AI models are busy, so I couldn't read your resume. Please upload it again in about a minute.",
+   "cards": [],
+   "profile": {
+    "skills": [],
+    "years_experience": 0
+   },
+   "check": null,
+   "ms": 1375
+  },
+  {
+   "id": "java-backend-6y",
+   "type": "jobs",
+   "question": "Backend Engineer, Chennai",
+   "outcome": "no_reply",
+   "problem": "The jobs were not ranked",
+   "answer": "Backend Engineer (Java, Distributed Systems) (None); Senior Software Engineer (None); Senior Software Engineer, Data Engineering (Big Data) (None); Forward Deployed Engineer, India (None); Forward Deployed Engineer – Agentic AI (None)",
+   "cards": [
+    {
+     "title": "Backend Engineer (Java, Distributed Systems)",
+     "company": "ENTER (hiring for a client)",
+     "location": "Bengaluru, India",
+     "mode": "office",
+     "experience": "3-6 yrs",
+     "url": "https://alumnx.com/jobs/48d393fe",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Senior Software Engineer",
+     "company": "Delhivery",
+     "location": "Gurgaon, India",
+     "mode": "office",
+     "experience": "3-6 yrs",
+     "url": "https://alumnx.com/jobs/6a597546",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Senior Software Engineer, Data Engineering (Big Data)",
+     "company": "Walmart Global Tech",
+     "location": "Bangalore, India",
+     "mode": "office",
+     "experience": "5+ yrs",
+     "url": "https://alumnx.com/jobs/770e05a8",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Forward Deployed Engineer, India",
+     "company": "Telnyx",
+     "location": "Bengaluru, India",
+     "mode": "hybrid",
+     "experience": "3-6 yrs",
+     "url": "https://alumnx.com/jobs/e8a8841b",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": null,
+     "matched_skills": [],
+     "gap": "",
+     "why": ""
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Java",
+     "Spring Boot",
+     "Kafka",
+     "Microservices",
+     "REST APIs",
+     "PostgreSQL",
+     "Redis",
+     "Kubernetes",
+     "Docker",
+     "System Design"
+    ],
+    "years_experience": 6.0,
+    "roles": [
+     "Backend Engineer",
+     "Senior Backend Engineer",
+     "Software Engineer"
+    ],
+    "qualifications": [
+     "B.E. in Computer Science"
+    ],
+    "summary": "Experienced backend engineer specializing in designing scalable microservices architecture using Java, Kafka, and Kubernetes."
+   },
+   "check": null,
+   "ms": 2858
+  }
+ ]
+}

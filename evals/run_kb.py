@@ -43,7 +43,7 @@ async def main(held_out: bool, full_kb: bool, fast: bool) -> None:
     kind = "kb_held_out" if held_out else "kb_full" if full_kb else "kb"
     if held_out and any(r["kind"] == kind for r in load_runs()):
         sys.exit("The held-out set has already been run. Its score stands.")
-    settings, started = Settings(), datetime.now(UTC)
+    settings, started, code = Settings(), datetime.now(UTC), fingerprint()  # now, so an edit during the run doesn't count as tested
     questions = load_questions(HELD_OUT) if held_out else load_questions()
     pool = await open_pool(settings.database_url)
     llm = build_llm(settings, pool, fallback=False)
@@ -84,7 +84,7 @@ async def main(held_out: bool, full_kb: bool, fast: bool) -> None:
     count = lambda outcome: sum(r["outcome"] == outcome for r in results)  # noqa: E731
     run = {
         "id": str(uuid4()), "kind": kind, "model": llm.providers[0].model_for("answer"), "key": llm.providers[0].name, "created_at": started.isoformat(),
-        "fingerprint": fingerprint(), "total": len(results), "passed": count("passed"), "unsupported": count("unsupported"),
+        "fingerprint": code, "total": len(results), "passed": count("passed"), "unsupported": count("unsupported"),
         "no_reply": count("no_reply"), "median_ms": int(statistics.median(r["ms"] for r in results)), "cost_usd": cost,
         "asked_again": len(again),
         # One typical question: the average successful call of each stage, added up.

@@ -69,10 +69,10 @@ The main choices were already made. This records why, for the README.
 1. Accept PDF or DOCX up to 5 MB. Check the real file type, extract the text in memory, and never write the file to disk.
 2. Remove email addresses, phone numbers and links before any model sees the text.
 3. Extract skills, years of experience, roles and qualifications as JSON. Store only this. **[call]** This is a fifth logged stage, `resume_extract`.
-4. Call `search_jobs_by_resume` once and `search_jobs_by_keyword` for the top 2 or 3 role or skill terms. Merge and remove duplicates. If the resume tool accepts text, send the extracted profile, not the full resume.
+4. Call `search_jobs_by_resume` once and `search_jobs_by_keyword` for the top 2 or 3 role or skill terms. Merge and remove duplicates. The extracted profile is sent, never the full resume.
 5. Re-rank with one model call: a score, the matching skills, any gap, and a one-line reason. Code checks that every returned job came from the MCP results, and takes titles and links from there, never from the model.
 6. Show the top 5 as cards. If nothing fits well, say so.
-7. A typed job search works without a resume and uses the keyword tool only.
+7. A typed job search works without a resume. It uses both tools, because only the resume tool returns company and skills.
 
 The MCP client has a hard-coded allow-list of the two search tools. Any other tool name raises an error, and a test proves `post_job` is refused.
 

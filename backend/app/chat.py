@@ -146,9 +146,9 @@ def as_sections(sections: dict[str, Section], chunks: list[Chunk]) -> dict[str, 
 
 
 class Chat:
-    def __init__(self, llm: LLM, sections: dict[str, Section], retriever: Retriever | None = None):
+    def __init__(self, llm: LLM, sections: dict[str, Section], retriever: Retriever | None = None, jobs=None):
         """Without a retriever the whole knowledge base goes into every prompt. Only the eval uses that, to compare."""
-        self._llm, self._sections, self._retriever = llm, sections, retriever
+        self._llm, self._sections, self._retriever, self._jobs = llm, sections, retriever, jobs
 
     async def reply(
         self, text: str, history: list[dict], conversation_id: UUID | None = None, message_id: UUID | None = None
@@ -175,7 +175,7 @@ class Chat:
             case "off_topic":
                 reply = Reply(kind="off_topic", content=OFF_TOPIC)
             case "jobs":
-                reply = Reply(kind="jobs", content=JOBS_SOON)
+                reply = await self._jobs.search(text, sorted_as.search_query, **call) if self._jobs else Reply(kind="jobs", content=JOBS_SOON)
             case _:
                 reply = await self._answer(text, sorted_as.search_query, recent, **call)
         reply.category = sorted_as.category

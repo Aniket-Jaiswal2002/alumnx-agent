@@ -1,0 +1,457 @@
+{
+ "id": "f27128ae-37ca-4e74-836d-cd409287673d",
+ "kind": "jobs",
+ "model": "gemini-3.1-flash-lite",
+ "key": "gemini",
+ "created_at": "2026-12-31T11:08:04.513762+00:00",
+ "fingerprint": "0493e9b90108f72f",
+ "total": 4,
+ "passed": 2,
+ "unsupported": 0,
+ "no_reply": 0,
+ "median_ms": 2749,
+ "cost_usd": 0.0097215,
+ "asked_again": 0,
+ "results": [
+  {
+   "id": "ai-engineer-3y",
+   "type": "jobs",
+   "question": "AI Engineer, Pune",
+   "outcome": "wrong",
+   "problem": "\"AI Automation Engineer\" is not in the top 3",
+   "answer": "AI Engineer (94); Forward Deployed Engineer (84); AI Engineer (83); AI Automation Engineer (81); Forward Deployed Engineer – Agentic AI (78)",
+   "cards": [
+    {
+     "title": "AI Engineer",
+     "company": "Orison InfoSystem",
+     "location": "India",
+     "mode": "",
+     "experience": "2-5 yrs",
+     "url": "https://alumnx.com/jobs/57937cd2",
+     "score": 94,
+     "matched_skills": [
+      "Python",
+      "RAG",
+      "Vector Databases"
+     ],
+     "gap": "",
+     "why": "Your experience with RAG, vector databases, and Python aligns directly with this AI Engineer role's requirements."
+    },
+    {
+     "title": "Forward Deployed Engineer",
+     "company": "Abacus.AI",
+     "location": "India",
+     "mode": "",
+     "experience": "3+ yrs",
+     "url": "https://alumnx.com/jobs/7a6c5965",
+     "score": 84,
+     "matched_skills": [
+      "LLMs",
+      "RAG",
+      "Prompt Engineering"
+     ],
+     "gap": "ML Lifecycle",
+     "why": "This role utilizes your 3 years of experience in LLMs, RAG, and prompt engineering."
+    },
+    {
+     "title": "AI Engineer",
+     "company": "Kutlerri.ai",
+     "location": "India",
+     "mode": "",
+     "experience": "2+ yrs",
+     "url": "https://alumnx.com/jobs/f48c609b",
+     "score": 83,
+     "matched_skills": [
+      "LLMs",
+      "Python"
+     ],
+     "gap": "",
+     "why": "This role leverages your specialized background in building and deploying LLM-based systems."
+    },
+    {
+     "title": "AI Automation Engineer",
+     "company": "DataBeat",
+     "location": "Hyderabad, India | India",
+     "mode": "",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/7896e8d9",
+     "score": 81,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "FastAPI"
+     ],
+     "gap": "SQL",
+     "why": "You can apply your 3 years of experience in Python, LangChain, and FastAPI to this automation-focused position."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 78,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LLMs"
+     ],
+     "gap": "Google ADK",
+     "why": "This position aligns with your skills in Python, LangChain, and LLM development."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Python",
+     "LLMs",
+     "RAG",
+     "LangChain",
+     "FastAPI",
+     "Vector Databases",
+     "Prompt Engineering",
+     "PostgreSQL",
+     "Docker",
+     "AWS"
+    ],
+    "years_experience": 3.0,
+    "roles": [
+     "AI Engineer",
+     "Machine Learning Engineer",
+     "Backend Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Computer Science"
+    ],
+    "summary": "AI Engineer experienced in developing RAG-based systems using LLMs, Python, and cloud deployment technologies."
+   },
+   "check": null,
+   "ms": 2858
+  },
+  {
+   "id": "react-fresher",
+   "type": "jobs",
+   "question": "Frontend developer, fresher, Hyderabad",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "Software Development Engineer Intern (90); Forward Deployed Software Engineer (64); Associate AI Engineer (64); SDE – Customer Engineering (62); Full Stack Engineer (57)",
+   "cards": [
+    {
+     "title": "Software Development Engineer Intern",
+     "company": "Heizen",
+     "location": "Hyderabad, India",
+     "mode": "remote",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/32090039",
+     "score": 90,
+     "matched_skills": [
+      "JavaScript",
+      "TypeScript",
+      "React",
+      "Next.js"
+     ],
+     "gap": "",
+     "why": "This role directly aligns with your frontend skillset including React, Next.js, and TypeScript, matching your current experience level."
+    },
+    {
+     "title": "Forward Deployed Software Engineer",
+     "company": "Heizen",
+     "location": "Hyderabad, India | India",
+     "mode": "office",
+     "experience": "0-4 yrs",
+     "url": "https://alumnx.com/jobs/65625666",
+     "score": 64,
+     "matched_skills": [
+      "JavaScript",
+      "TypeScript"
+     ],
+     "gap": "Python and SQL experience",
+     "why": "Your proficiency in JavaScript and TypeScript fits the core engineering requirements for this software engineer position."
+    },
+    {
+     "title": "Associate AI Engineer",
+     "company": "Cornerstone",
+     "location": "Hyderabad, India",
+     "mode": "office",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/cb910800",
+     "score": 64,
+     "matched_skills": [
+      "Node.js",
+      "React"
+     ],
+     "gap": "Python, Java, and Go",
+     "why": "This role leverages your existing knowledge of Node.js and React, though it requires specific backend languages you have not yet used."
+    },
+    {
+     "title": "SDE – Customer Engineering",
+     "company": "BrowserStack",
+     "location": "India",
+     "mode": "",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/0987ed2c",
+     "score": 62,
+     "matched_skills": [
+      "JavaScript",
+      "TypeScript"
+     ],
+     "gap": "Python and Java experience",
+     "why": "Your background in JavaScript and TypeScript development is directly applicable to the web application development requirements of this customer engineering role."
+    },
+    {
+     "title": "Full Stack Engineer",
+     "company": "",
+     "location": "Bengaluru, India",
+     "mode": "office",
+     "experience": "1-2 yrs",
+     "url": "https://alumnx.com/jobs/7c9efc54",
+     "score": 57,
+     "matched_skills": [],
+     "gap": "1-2 years of experience",
+     "why": "As a full stack engineer role, this position aligns with your development interests, though your experience level is slightly below the preferred range."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "JavaScript",
+     "TypeScript",
+     "React",
+     "Next.js",
+     "HTML",
+     "CSS",
+     "Node.js",
+     "MongoDB",
+     "Git",
+     "Jest"
+    ],
+    "years_experience": 0.0,
+    "roles": [
+     "Frontend Developer",
+     "Web Developer",
+     "Junior Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Information Technology"
+    ],
+    "summary": "Aspiring frontend developer with hands-on project experience in building web applications using React, Next.js, and TypeScript."
+   },
+   "check": null,
+   "ms": 7469
+  },
+  {
+   "id": "data-analyst-5y",
+   "type": "jobs",
+   "question": "Data Analyst, Bengaluru",
+   "outcome": "wrong",
+   "problem": "\"Data Engineer\" is not in the top 3",
+   "answer": "Senior Data Scientist (AI/ML) – Lead (64); AI Engineer - AI & Automation (61); Forward Deployed Software Engineer (58); Data Engineer (57); Senior Data Scientist (52)",
+   "cards": [
+    {
+     "title": "Senior Data Scientist (AI/ML) – Lead",
+     "company": "Confidential (hiring via LinkedIn)",
+     "location": "India",
+     "mode": "",
+     "experience": "4-7 yrs",
+     "url": "https://alumnx.com/jobs/fcc28a3c",
+     "score": 64,
+     "matched_skills": [
+      "Python",
+      "SQL"
+     ],
+     "gap": "Machine Learning frameworks like TensorFlow or PyTorch",
+     "why": "This role matches your data science experience with SQL and Python, utilizing your 5-year background in data analysis."
+    },
+    {
+     "title": "AI Engineer - AI & Automation",
+     "company": "eBay",
+     "location": "Bengaluru, India",
+     "mode": "",
+     "experience": "4-8 yrs",
+     "url": "https://alumnx.com/jobs/6c5155e8",
+     "score": 61,
+     "matched_skills": [
+      "Python",
+      "SQL"
+     ],
+     "gap": "Machine Learning and AI agent development",
+     "why": "Your Python and SQL skills align with the data foundation required for this automation and AI engineering role."
+    },
+    {
+     "title": "Forward Deployed Software Engineer",
+     "company": "Heizen",
+     "location": "Hyderabad, India",
+     "mode": "",
+     "experience": "2-5 yrs",
+     "url": "https://alumnx.com/jobs/64eb14a1",
+     "score": 58,
+     "matched_skills": [
+      "Python",
+      "SQL"
+     ],
+     "gap": "Software engineering frameworks like FastAPI and REST APIs",
+     "why": "Your background in Python and SQL fits the data-heavy aspects of this engineering position."
+    },
+    {
+     "title": "Data Engineer",
+     "company": "Kutlerri.ai",
+     "location": "India",
+     "mode": "",
+     "experience": "2+ yrs",
+     "url": "https://alumnx.com/jobs/db5d083d",
+     "score": 57,
+     "matched_skills": [
+      "SQL",
+      "Python"
+     ],
+     "gap": "Data engineering pipelines",
+     "why": "Your experience with SQL and Python is applicable, though the role focuses on engineering pipelines rather than analysis."
+    },
+    {
+     "title": "Senior Data Scientist",
+     "company": "Bajaj General Insurance",
+     "location": "India",
+     "mode": "",
+     "experience": "5-6 yrs",
+     "url": "https://alumnx.com/jobs/705b3255",
+     "score": 52,
+     "matched_skills": [
+      "Python"
+     ],
+     "gap": "Predictive modelling and deep learning",
+     "why": "It uses your skills in Python."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "SQL",
+     "Power BI",
+     "Tableau",
+     "Excel",
+     "Python",
+     "Pandas",
+     "BigQuery",
+     "Statistics",
+     "A/B Testing",
+     "Data Visualization"
+    ],
+    "years_experience": 5.0,
+    "roles": [
+     "Data Analyst",
+     "Senior Data Analyst",
+     "Business Intelligence Analyst"
+    ],
+    "qualifications": [
+     "B.Sc in Statistics"
+    ],
+    "summary": "Data Analyst with five years of experience in sales reporting, dashboard creation, and A/B testing using SQL, Python, and BI tools."
+   },
+   "check": null,
+   "ms": 2563
+  },
+  {
+   "id": "java-backend-6y",
+   "type": "jobs",
+   "question": "Backend Engineer, Chennai",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "Backend Engineer (Java, Distributed Systems) (84); Founding Backend Engineer (68); SDE II – Backend Engineering (64); Senior Forward Deployed Engineer (6+ Years) (55); Founding Engineer – Video Generation Platform (54)",
+   "cards": [
+    {
+     "title": "Backend Engineer (Java, Distributed Systems)",
+     "company": "ENTER (hiring for a client)",
+     "location": "Bengaluru, India",
+     "mode": "office",
+     "experience": "3-6 yrs",
+     "url": "https://alumnx.com/jobs/48d393fe",
+     "score": 84,
+     "matched_skills": [
+      "Java",
+      "Spring Boot",
+      "REST APIs"
+     ],
+     "gap": "",
+     "why": "This role directly aligns with your 6 years of experience building Java-based distributed systems and backend services."
+    },
+    {
+     "title": "Founding Backend Engineer",
+     "company": "",
+     "location": "Bangalore, India",
+     "mode": "office",
+     "experience": "3+ yrs",
+     "url": "https://alumnx.com/jobs/fc6984e5",
+     "score": 68,
+     "matched_skills": [],
+     "gap": "",
+     "why": "This backend engineering role aligns with your experience in microservices and system design."
+    },
+    {
+     "title": "SDE II – Backend Engineering",
+     "company": "",
+     "location": "Mumbai, India",
+     "mode": "office",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/3045abf3",
+     "score": 64,
+     "matched_skills": [],
+     "gap": "",
+     "why": "This SDE II backend position leverages your existing experience in system design and microservices architecture."
+    },
+    {
+     "title": "Senior Forward Deployed Engineer (6+ Years)",
+     "company": "Databricks",
+     "location": "India",
+     "mode": "",
+     "experience": "6+ yrs",
+     "url": "https://alumnx.com/jobs/6aa88f83",
+     "score": 55,
+     "matched_skills": [
+      "Java"
+     ],
+     "gap": "Heavy focus on Data Engineering.",
+     "why": "Your 6 years of backend experience match the seniority requirements for this role."
+    },
+    {
+     "title": "Founding Engineer – Video Generation Platform",
+     "company": "Stealth Video Generation Startup (via LinkedIn)",
+     "location": "Mumbai, India | Bengaluru, India",
+     "mode": "",
+     "experience": "3-6 yrs",
+     "url": "https://alumnx.com/jobs/67d1df1c",
+     "score": 54,
+     "matched_skills": [
+      "Backend",
+      "System Design"
+     ],
+     "gap": "AI video generation and full-stack experience.",
+     "why": "Your background in system design and backend architecture is applicable to this founding engineering position."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Java",
+     "Spring Boot",
+     "Kafka",
+     "Microservices",
+     "REST APIs",
+     "PostgreSQL",
+     "Redis",
+     "Kubernetes",
+     "Docker",
+     "System Design"
+    ],
+    "years_experience": 6.0,
+    "roles": [
+     "Backend Engineer",
+     "Senior Backend Engineer",
+     "Software Engineer"
+    ],
+    "qualifications": [
+     "B.E. in Computer Science"
+    ],
+    "summary": "Backend engineer with experience designing high-scale payment services and microservices architectures."
+   },
+   "check": null,
+   "ms": 2641
+  }
+ ]
+}

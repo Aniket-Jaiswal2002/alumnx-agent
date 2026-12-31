@@ -275,7 +275,7 @@ The organiser asked to send only the relevant parts. This replaces the whole-KB 
 
 - [x] Every Gemini call uses `generate_content`; the organiser's proxy answers 404 to the Interactions API.
 - [x] Order: Alumnx key, own Gemini key, Groq, then `gemini-helium` on the own key. Stops at 90% of the budget (`llm/budget.py`).
-- **For Tasks 7 to 9:** call the model with stages `extract_resume` and `rank_jobs`. They are not in `privacy.SHARED_STAGES`, so the Alumnx key is left out. Never add them. Job replies must be saved with `kind="jobs"`, which keeps the messages after them off that key.
+- **For Tasks 7 to 9:** call the model with stages `resume_extract` and `rerank`. They are not in `privacy.SHARED_STAGES`, so the Alumnx key is left out. Never add them. Job replies must be saved with `kind="jobs"`, which keeps the messages after them off that key.
 - **For Task 10:** use the stage `sentiment`, and pass `private=True` for a chat with a resume or job reply.
 
 ## 1 January: resume and jobs
@@ -294,6 +294,15 @@ These replace anything different in Tasks 1 to 6.
 - Message sends carry a client-chosen `id`. Repeating an `id` returns the saved reply. Uploads (Task 9) must do the same.
 - The message limit is counted under a per-browser lock. Only `POST /api/conversations` sets the cookie.
 
+**Built on 31 Dec. What differs from the tasks below:**
+
+- The upload is the request body, not a form, because form uploads over 1 MB are written to disk.
+- The keyword tool matches exact phrases only, so a longer request is also tried word by word. Typed searches use the resume tool too, because only it returns company and skills.
+- "Fresher" on the board often means no level was given, so level checks also read the title.
+- Jobs have no description on the board, so ranking uses title, level, place, mode and skills.
+- 30% of a score is the checked share of skills. Gemini runs at temperature 0.
+- `evals/run_jobs.py` and the job gate are in place.
+
 ### Task 7: Read a resume safely
 
 **Files:** Create `backend/app/jobs/resume.py`, `backend/app/privacy.py`; tests `test_resume.py`, `test_privacy.py`; made-up resumes in `evals/resumes/`
@@ -304,15 +313,15 @@ These replace anything different in Tasks 1 to 6.
 - `Profile(skills: list[str], years_experience: float, roles: list[str], qualifications: list[str], summary: str)`
 - `extract_profile(text, conversation_id, message_id) -> Profile`
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - PDF and DOCX versions of one made-up resume both contain "FastAPI".
   - An image-only PDF raises "I couldn't read any text in that file. Please upload a PDF or Word file with selectable text."
   - A `.pdf` that is really a ZIP or EXE, a password-protected PDF, and a file over 5 MB each raise their own clear message.
   - `redact` removes `a.b@x.com`, `+91 98765 43210`, `9876543210` and `linkedin.com/in/x`, but keeps "2019 - 2023" and "Python 3.11".
   - The text sent to the provider contains none of the contact details.
-- [ ] Run them. Expected: FAIL.
-- [ ] Implement. Detect type from file contents, not the name. Work on bytes in memory only. Treat fewer than 100 characters as unreadable. Send at most 15,000 characters to the model.
-- [ ] Run them. Expected: PASS. Commit.
+- [x] Run them. Expected: FAIL.
+- [x] Implement. Detect type from file contents, not the name. Work on bytes in memory only. Treat fewer than 100 characters as unreadable. Send at most 15,000 characters to the model.
+- [x] Run them. Expected: PASS. Commit.
 
 ### Task 8: Job search over MCP
 
@@ -324,14 +333,14 @@ These replace anything different in Tasks 1 to 6.
 - `JobsClient.by_keyword(query: str) -> list[Job]`
 - `JobsUnavailable`, `ToolNotAllowed`
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `client._call("post_job", {})` raises `ToolNotAllowed` and no connection is opened.
   - The Task 6 fixtures parse into jobs with non-empty titles and `https` links.
   - A connection that hangs raises `JobsUnavailable` within the time limit (set to 0.1 s in the test).
   - A failure whose message contains the MCP URL produces no log line or error containing it.
-- [ ] Run them. Expected: FAIL.
-- [ ] Implement `ALLOWED = frozenset({"search_jobs_by_resume", "search_jobs_by_keyword"})`, checked in `_call`, the only place tools are called. Limit: 20 seconds for all searches in one request. If the resume tool accepts text, send the profile as text. If it insists on a file, build a small document from the profile, never the original resume.
-- [ ] Run them. Expected: PASS. Commit.
+- [x] Run them. Expected: FAIL.
+- [x] Implement `ALLOWED = frozenset({"search_jobs_by_resume", "search_jobs_by_keyword"})`, checked in `_call`, the only place tools are called. Limit: 20 seconds for all searches in one request. If the resume tool accepts text, send the profile as text. If it insists on a file, build a small document from the profile, never the original resume.
+- [x] Run them. Expected: PASS. Commit.
 
 ### Task 9: Re-rank and show jobs in chat
 
@@ -343,7 +352,7 @@ These replace anything different in Tasks 1 to 6.
 - `JobCard(title, company, location, url, score, matched_skills, gap, why)`
 - `POST /api/conversations/{id}/resume` (multipart) returns a `Reply` with `kind="jobs"`
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - The same job from both tools appears once, matched by URL.
   - A job ID invented by the model is dropped.
   - Title and URL always come from the MCP data, even if the model returns others.
@@ -352,19 +361,19 @@ These replace anything different in Tasks 1 to 6.
   - `JobsUnavailable` gives "Alumnx Jobs isn't responding right now. Please try again shortly.", and the next KB question still works.
   - If only re-ranking fails, jobs are shown in portal order without scores.
   - After an upload, a typed "remote ones only?" uses the saved profile.
-- [ ] Run them. Expected: FAIL.
-- [ ] Implement. Search by resume once, plus keywords from the top role and top two skills, at the same time. Send at most 20 jobs to the model, with descriptions cut to 600 characters. Scoring guide in the prompt: skills 60, experience level 25, role 15. `why` is one sentence under 25 words that names real overlaps.
-- [ ] Build the card: title, company, location, "Why this matches", matched skills, gap, and a link that opens in a new tab. Beside the upload button: "We keep only your skills and experience, not the file."
-- [ ] Run all tests. Expected: PASS. Push, then upload a made-up resume and your own on the live link. Every job link opens. Commit.
+- [x] Run them. Expected: FAIL.
+- [x] Implement. Search by resume once, plus keywords from the top role and top two skills, at the same time. Send at most 20 jobs to the model, with descriptions cut to 600 characters. Scoring guide in the prompt: skills 60, experience level 25, role 15. `why` is one sentence under 25 words that names real overlaps.
+- [x] Build the card: title, company, location, "Why this matches", matched skills, gap, and a link that opens in a new tab. Beside the upload button: "We keep only your skills and experience, not the file."
+- [x] Run all tests. Expected: PASS. Push, then upload a made-up resume and your own on the live link. Every job link opens. Commit.
 
 ### Task 9b: Job-match eval (moved from 2 Jan to 1 Jan)
 
 **Files:** Create `evals/job_cases.json`, `evals/run_jobs.py`; modify `backend/app/evals.py`, `evals/check_gate.py`
 
-- [ ] Write 4 made-up resumes: AI engineer with 3 years, React fresher, data analyst with 5 years, Java backend engineer with 6 years. Each has a saved list of jobs from real MCP searches, with the jobs that must reach the top 3 and those that must stay out of the top 5. Choose these before running the ranker.
-- [ ] Write scoring tests: a missing top job fails, a bad job in the top 5 fails, and a reason that names a skill not in the resume fails.
-- [ ] `run_jobs.py` ranks the saved lists, so results don't change when the portal does. Save the run with `kind: "jobs"`; the Accuracy tab already shows any kind.
-- [ ] Add jobs to the deploy gate: every case must pass. Commit.
+- [x] Write 4 made-up resumes: AI engineer with 3 years, React fresher, data analyst with 5 years, Java backend engineer with 6 years. Each has a saved list of jobs from real MCP searches, with the jobs that must reach the top 3 and those that must stay out of the top 5. Choose these before running the ranker.
+- [x] Write scoring tests: a missing top job fails, a bad job in the top 5 fails, and a reason that names a skill not in the resume fails.
+- [x] `run_jobs.py` ranks the saved lists, so results don't change when the portal does. Save the run with `kind: "jobs"`; the Accuracy tab already shows any kind.
+- [x] Add jobs to the deploy gate: every case must pass. Commit.
 
 ---
 

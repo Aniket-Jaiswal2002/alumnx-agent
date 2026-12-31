@@ -89,6 +89,7 @@ async def test_gemini_request_and_usage(server):
     assert [(c["role"], c["parts"][0]["text"]) for c in body["contents"]] == [("user", "one"), ("model", "two"), ("user", "three")]
     config = body["generationConfig"]
     assert config["responseMimeType"] == "application/json" and config["responseJsonSchema"]["required"] == ["word"]
+    assert config["temperature"] == 0  # the same question should get the same answer
     assert config["maxOutputTokens"] <= 4096 and "low" in str(config["thinkingConfig"]).lower()
 
 

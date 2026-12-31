@@ -17,8 +17,19 @@ def looks_personal(text: str) -> bool:
     return len(text) > LONG_MESSAGE or has_contact(text)
 
 
+def _is_dates(match: str) -> bool:
+    """2019-2023 2015-2019 has as many digits as a phone number."""
+    return "@" not in match and "/" not in match and len(re.findall(r"\d", re.sub(r"\b(19|20)\d\d\b", "", match))) < 8
+
+
 def has_contact(text: str) -> bool:
-    return CONTACT.search(ALUMNX_CONTACTS.sub(" ", text)) is not None
+    return any(not _is_dates(m[0]) for m in CONTACT.finditer(ALUMNX_CONTACTS.sub(" ", text)))
+
+
+def redact(text: str) -> str:
+    """Remove contact details, before a resume reaches any model."""
+    text = re.sub(r"https?://\S+", "[link]", text)
+    return CONTACT.sub(lambda m: m[0] if _is_dates(m[0]) else "[contact] ", text)
 
 
 def may_share(stage: str, messages: list[dict]) -> bool:

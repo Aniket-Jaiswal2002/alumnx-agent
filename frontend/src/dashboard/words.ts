@@ -22,7 +22,7 @@ export const CHECKS: Record<string, string> = {
 export const ROUTES: Record<string, string> = {
   kb: 'Knowledge base question', jobs: 'Job search', small_talk: 'Small talk', off_topic: 'Off topic',
 }
-export const STAGES: Record<string, string> = { classify: 'Sort the message', embed: 'Embed the question', answer: 'Write the answer' }
+export const STAGES: Record<string, string> = { classify: 'Sort the message', embed: 'Embed the question', answer: 'Write the answer', resume_extract: 'Read the resume', rerank: 'Rank the jobs' }
 export const OUTCOMES: Record<string, string> = {
   wrong: 'Wrong or incomplete', refused: 'Refused, but the answer exists', unsupported: 'Not supported by the knowledge base', no_reply: 'No reply',
 }

@@ -10,6 +10,8 @@ from .chat import Chat
 from .config import Settings
 from .db import open_pool
 from .evals import sync_runs
+from .jobs.portal import JobsClient
+from .jobs.rank import Jobs
 from .kb import load_sections
 from .retrieval import Retriever, sync_chunks
 from .services import build_llm
@@ -30,7 +32,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.pool, app.state.store = pool, Store(pool)
         llm = build_llm(settings, pool)
         app.state.budget = llm.budget
-        app.state.chat = Chat(llm, load_sections(), Retriever(pool, llm))
+        url = settings.alumnx_mcp_url
+        app.state.jobs = Jobs(llm, JobsClient(url), app.state.store) if url else None
+        app.state.chat = Chat(llm, load_sections(), Retriever(pool, llm), app.state.jobs)
         yield
         await pool.close()
 

@@ -98,7 +98,7 @@ async def test_a_plain_question_uses_only_the_alumnx_key(llm, pool, alumnx, own)
     assert {r["provider"] for r in await pool.fetch("select provider from llm_calls")} == {"alumnx"}
 
 
-@pytest.mark.parametrize("stage", ["extract_resume", "rank_jobs", "a_stage_added_later"])
+@pytest.mark.parametrize("stage", ["resume_extract", "rerank", "a_stage_added_later"])
 async def test_only_listed_stages_may_use_the_alumnx_key(llm, alumnx, own, stage):
     await llm.complete(stage, [{"role": "user", "content": "short"}], Classification)
     assert alumnx.seen == [] and len(own.seen) == 1
@@ -106,7 +106,7 @@ async def test_only_listed_stages_may_use_the_alumnx_key(llm, alumnx, own, stage
 
 async def test_a_resume_is_not_sent_to_the_alumnx_key_even_when_everything_else_is_down(llm, alumnx, own):
     own.status = 500
-    for stage in ("extract_resume", *SHARED_STAGES - {"embed"}):
+    for stage in ("resume_extract", "rerank", *SHARED_STAGES - {"embed"}):
         with pytest.raises(LLMUnavailable):
             await llm.complete(stage, [{"role": "user", "content": RESUME}], Classification)
     assert await llm.embed(RESUME) is None

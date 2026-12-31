@@ -13,13 +13,14 @@ ALUMNX_URL = "https://fde-talent-hunt-geminikeys.onrender.com"
 OWN_GEMINI_URL = None  # Google itself
 
 
-def build_llm(settings: Settings, pool: asyncpg.Pool, fallback: bool = True) -> LLM:
+def build_llm(settings: Settings, pool: asyncpg.Pool, fallback: bool = True, private: bool = False) -> LLM:
     """Order: the organiser's key, our own Gemini key, Groq, then a dearer Gemini model on our own key.
 
     Keys that are not set are left out. With none, chat uses its no-model replies. The LLM skips the organiser's key
     for anything personal. Without fallback, only the first key is used: evals measure one model.
+    private leaves the organiser's key out completely, for the job test.
     """
-    shared, own = settings.gemini_fde_talent_hunt_key, settings.gemini_api_key
+    shared, own = "" if private else settings.gemini_fde_talent_hunt_key, settings.gemini_api_key
     providers, embedders = [], []
     if shared:
         providers.append(Gemini(shared, ALUMNX_URL, name=ALUMNX))
