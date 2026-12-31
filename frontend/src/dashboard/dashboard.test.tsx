@@ -144,19 +144,10 @@ test('health shows what is left on the Alumnx key', async () => {
 test('health says when the Alumnx key has stopped, and shows nothing without that key', async () => {
   budget = { ...BUDGET, spent_usd: 0.5, left_usd: 0.05, stopped: true }
   const { unmount } = render(<DashboardPage />)
-  expect(await screen.findByText(/own Gemini key and Groq answer until/)).toBeInTheDocument()
+  expect(await screen.findByText(/Groq answers until/)).toBeInTheDocument()
   unmount()
   budget = null
   render(<DashboardPage />)
   await screen.findByRole('region', { name: 'Totals' })
   expect(screen.queryByRole('region', { name: 'Alumnx key budget' })).not.toBeInTheDocument()
-})
-
-test('a private message says why the Alumnx key was not used', async () => {
-  location.hash = '#conversations//c1'
-  const fetched = vi.mocked(fetch).getMockImplementation()!
-  vi.mocked(fetch).mockImplementation(async (url, init) =>
-    String(url).includes('/conversations/c1') ? new Response(JSON.stringify({ id: 'c1', title: 't', messages: [{ ...TRACE, private: true }] })) : fetched(url, init))
-  render(<DashboardPage />)
-  expect(await screen.findByText(/may hold personal details, so the Alumnx key was not used/)).toBeInTheDocument()
 })

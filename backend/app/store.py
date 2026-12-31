@@ -75,13 +75,6 @@ class Store:
         )
         return [{"role": r["role"], "content": r["content"] + _titles(r["jobs"]), "kind": r["kind"]} for r in reversed(rows)]
 
-    async def is_private(self, conversation_id: UUID) -> bool:
-        """Once a chat has held something personal it stays private, since later replies may repeat it."""
-        return await self._pool.fetchval(
-            "select exists (select 1 from resume_profiles where conversation_id = $1) or exists (select 1 from messages "
-            "where conversation_id = $1 and (meta -> 'trace' ->> 'private')::boolean)", conversation_id,
-        )
-
     async def save_profile(self, conversation_id: UUID, profile: dict) -> None:
         async with self._pool.acquire() as db, db.transaction():
             await db.execute("delete from resume_profiles where conversation_id = $1", conversation_id)

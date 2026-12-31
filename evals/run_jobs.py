@@ -1,7 +1,7 @@
 """Match 4 made-up resumes to saved job lists through the real code, score the results and save the run.
 
 Run from the repo root:  .venv/Scripts/python evals/run_jobs.py
-The job lists are saved, so a score changes only when our code or the model does. The Alumnx key is never used here.
+The job lists are saved, so a score changes only when our code or the model does. It uses the Alumnx key: don't run it at the same time as run_kb.py, because the two would share its 30 calls a minute.
 """
 import asyncio
 import json
@@ -43,7 +43,7 @@ async def main() -> None:
     started, clock, code = datetime.now(UTC), time.monotonic(), fingerprint(job_files())
     settings, cases = Settings(), json.loads(JOB_CASES.read_text(encoding="utf-8"))
     pool = await open_pool(settings.database_url)
-    llm = build_llm(settings, pool, fallback=False, private=True)
+    llm = build_llm(settings, pool, fallback=False)
 
     async def match(case: dict) -> dict:
         store = OneProfile()

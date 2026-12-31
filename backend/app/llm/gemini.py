@@ -5,7 +5,7 @@ from pydantic import BaseModel, ValidationError
 from .base import MAX_OUTPUT_TOKENS, TIMEOUT_SECONDS, BadOutput, BudgetUsed, Completion, Overloaded, ProviderError, RateLimited, Usage
 
 EMBEDDING_MODEL = "gemini-embedding-2"
-MODEL, LAST_RESORT_MODEL = "gemini-3.1-flash-lite", "gemini-helium"
+MODEL = "gemini-3.1-flash-lite"
 ROLE = {"user": "user", "assistant": "model"}
 
 

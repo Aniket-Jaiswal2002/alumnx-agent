@@ -40,7 +40,7 @@ export default function Composer({ waiting, onSend, onUpload }: { waiting: boole
       <button type="submit" className="icon send" aria-label="Send" disabled={waiting}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-5 16-3.500-6.500L4 12z" /></svg>
       </button>
-      <p className="privacy">Resumes: we keep only your skills and experience, not the file.</p>
+      <p className="privacy">Resumes: contact details are removed, then an AI reads the rest. Alumnx can see what the AI is sent. We keep only your skills and experience.</p>
     </form>
   )
 }

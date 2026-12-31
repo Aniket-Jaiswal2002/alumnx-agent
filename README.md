@@ -15,24 +15,25 @@ Chunks follow the knowledge base's own headings, tables are never cut, and each 
 
 ## How a resume becomes a job list
 
-1. **Read:** the PDF or Word file is read in memory, in a separate process with none of our keys, a 20-second limit and a memory limit, so a damaged or hostile file can't slow down or crash the chat. It is never saved, and neither is its name. Email, phone and profile links are removed before any model sees the text.
+1. **Read:** the PDF or Word file is read in memory, in a separate process with none of our keys, a 20-second limit and a memory limit, so a damaged or hostile file can't slow down or crash the chat. It is never saved, and neither is its name. Emails, phone numbers, links and postal addresses are removed before any model sees the text.
 2. **Profile:** the model lists skills, years, roles and qualifications. Code drops any skill the resume doesn't mention. Only this profile is stored.
 3. **Search:** the profile goes to `search_jobs_by_resume`, and the top role and skills to `search_jobs_by_keyword`, over one MCP connection. The client can call only these two tools; `post_job` is refused and a test proves it. Sending the profile instead of the raw resume also works better: from the raw text, the job board took a 6-year engineer for a fresher.
-4. **Rank:** code removes jobs at the wrong level, then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume.
+4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume.
 5. **Check:** titles, companies and links always come from the job board. A reason that claims a skill the resume doesn't have is replaced.
+
+A typed search for a skill or role, such as "Find React jobs", follows the words typed and ignores the resume. "Only ones in Hyderabad?" narrows the last list.
 
 If the job board is down, the chat says so and keeps working. If only the ranking fails, jobs are shown in the board's own order.
 
 ## Keys and design choices
 
-### Which key does what
+### Keys, cost and privacy
 
-| Work | Keys, in order |
-|---|---|
-| Sorting, search, answers, sentiment | Alumnx key, then our own Gemini key, then Groq |
-| Reading resumes, ranking jobs (stages `resume_extract`, `rerank`) | Our own Gemini key, then Groq |
+**Runs entirely on the organiser's Gemini key (≈₹0.09 per question); my own spend is ₹0. Resumes go through that key with the organiser's approval; contact details are stripped first.**
 
-**Uploaded resumes never go through the Alumnx key, because the organisers log and can read everything sent with it.** Only listed steps may use that key, and reading or ranking resumes isn't one of them. Typed messages are checked too: one that is long, holds contact details or reads like a resume keeps the whole chat off that key from then on. That check looks for signs such as "Skills:", degrees and year ranges, so it can't promise to catch every personal detail someone types. `backend/tests/test_alumnx_key.py` checks both against a stand-in server that must receive nothing.
+- **Backup:** if that key fails or its budget is used, Groq's free tier answers. Groq has no embeddings, so search then goes by keywords only.
+- **What is stripped:** emails, phone numbers, links and postal addresses, from resumes and typed messages alike. This happens at the one place every model call passes through, so no step can skip it. `backend/tests/test_alumnx_key.py` checks it against a stand-in server.
+- **What is not:** names, employers and work history stay, and an address written in an unusual way can be missed. The organisers can read what that key is sent, and the upload box says so.
 
 The app stops using the Alumnx key at 90% of its monthly budget, so it doesn't fail in the middle of a chat. The dashboard shows what is left, and each trace shows which key answered.
 
@@ -50,7 +51,7 @@ Both were measured on 30 Dec 2026 with the same 30 dev questions and model:
 
 Costs add up every model call for a question, at ₹93.8 to the dollar. Gemini gives a discount on repeated text, which only the long prompt gets, and only when questions come close together. Google's free tier was slow and often busy during these runs: 14 of the 30 search questions were sorted by the keyword fallback, so times aren't compared.
 
-The current version, measured on 31 Dec through the Alumnx key: 29 of 30, about 3 seconds a question, 1,710 tokens in, 334 out, $0.00093 (₹0.09).
+The current version, measured on 31 Dec through the Alumnx key: 29 of 30, about 3 seconds a question, 1,813 tokens in, 347 out, $0.00097 (₹0.09).
 
 ## Observability
 
@@ -89,6 +90,7 @@ Both sets go through the real chat code. The main model answers alone, with no f
 | 31 Dec, 10:52 | search, Alumnx key | 30 of 30 | 0 |
 | 31 Dec, 11:10 | search, Alumnx key, temperature 0 | 29 of 30 | 0 |
 | 31 Dec, 11:25 | same, after the review fixes | 29 of 30 | 0 |
+| 31 Dec, 12:10 | same, Alumnx key and Groq only | 29 of 30 | 0 |
 
 Answers vary a little between runs of the same code.
 
@@ -102,6 +104,8 @@ Answers vary a little between runs of the same code.
 | 11:06 | 0 of 4 | Our free Gemini key hit its limit. Nothing was ranked |
 | 11:07, 11:08 | 4 of 4, then 2 of 4 | Still unsteady, so the model's randomness (temperature) is now 0 |
 | 11:08, 11:09, 11:09 | 4 of 4 three times | A review found a reason could claim a skill from the job's title. Now blocked, in the app and in this test |
-| 11:27, 11:27 | 4 of 4 twice | |
+| 11:27, 11:27 | 4 of 4 twice | Moved from my own Gemini key to the Alumnx key; stricter experience limit |
+| 12:09 | 4 of 4 | Vague requests made the model list all 20 jobs and its reply was cut off. The list is now capped at 6 |
+| 12:15 | 4 of 4 | |
 
 **Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

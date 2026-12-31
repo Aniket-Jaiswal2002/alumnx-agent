@@ -119,14 +119,14 @@ async def test_errors_are_translated_and_not_retried_by_the_sdk(server, make, re
     assert e.value.usage.input_tokens == 90
 
 
-def test_model_order_is_flash_lite_then_groq_then_helium(settings):
-    keys = {"gemini_api_key": "a", "groq_api_key": "b"}
+def test_model_order_is_flash_lite_then_groq(settings):
+    keys = {"gemini_fde_talent_hunt_key": "a", "groq_api_key": "b"}
     models = lambda s, **o: [p.model_for("answer") for p in build_llm(s, None, **o).providers]  # noqa: E731
     both = settings.model_copy(update=keys)
-    assert models(both) == ["gemini-3.1-flash-lite", "openai/gpt-oss-120b", "gemini-helium"]
+    assert models(both) == ["gemini-3.1-flash-lite", "openai/gpt-oss-120b"]
     assert models(both, fallback=False) == ["gemini-3.1-flash-lite"]  # evals measure one model
     assert models(settings.model_copy(update={"groq_api_key": "b"})) == ["openai/gpt-oss-120b"]
-    assert models(settings.model_copy(update={"gemini_api_key": "a"})) == ["gemini-3.1-flash-lite", "gemini-helium"]
+    assert models(settings.model_copy(update={"gemini_fde_talent_hunt_key": "a"})) == ["gemini-3.1-flash-lite"]
 
 
 @pytest.mark.parametrize("make", [Groq, Gemini])

@@ -12,7 +12,7 @@ from app.llm.quota import Quota
 from app.main import create_app
 from conftest import FakeProvider, browser
 
-KB = Classification(route="kb", category="programs_fees", search_query="")
+KB = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
 GOOD = KBAnswer(
     answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort"
 )
@@ -114,7 +114,7 @@ async def test_a_2000_character_message_is_accepted(client, model):
 
 
 async def test_the_21st_message_in_ten_minutes_is_refused(client, model):
-    small = Classification(route="small_talk", category="other", search_query="")
+    small = Classification(route="small_talk", category="other", search_query="", use_resume=False)
     model.queue += [small] * 21
     chats = [await new_chat(client), await new_chat(client)]
     for i in range(20):
@@ -125,7 +125,7 @@ async def test_the_21st_message_in_ten_minutes_is_refused(client, model):
 
 
 async def test_simultaneous_chats_cannot_get_past_the_limit(client, model):
-    model.queue += [Classification(route="small_talk", category="other", search_query="")] * 30
+    model.queue += [Classification(route="small_talk", category="other", search_query="", use_resume=False)] * 30
     chats = [await new_chat(client) for _ in range(30)]
     codes = [r.status_code for r in await asyncio.gather(*(send(client, c, "hi") for c in chats))]
     assert codes.count(200) == 20 and codes.count(429) == 10

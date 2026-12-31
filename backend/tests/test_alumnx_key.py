@@ -1,4 +1,4 @@
-"""The organiser's key logs everything it is sent. Resume text must never reach it, and it must stop before its budget ends."""
+"""The organiser's key does all the work, and logs what it is sent. Contact details must never reach any key, and it must stop before its budget ends."""
 import json
 import threading
 from datetime import UTC, datetime, timedelta
@@ -7,15 +7,16 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from app import services
-from app.chat import Chat, Classification
+from app.chat import Chat, Classification, KBAnswer
 from app.kb import load_sections
-from app.llm.base import LLMUnavailable, Usage
+from app.llm.base import Usage
 from app.llm.budget import Budget
-from app.privacy import SHARED_STAGES, looks_personal
+from app.privacy import clean
 from app.retrieval import DIMENSIONS, Retriever
+from conftest import FakeProvider
 
-RESUME = "PRIYA SHARMA\nBackend engineer, 6 years. Skills: Java, Spring Boot, Kafka.\n" + "Built payment services at a bank in Pune. " * 20
-KB = {"route": "kb", "category": "programs_fees", "search_query": "accelerator fee"}
+RESUME = "TEST PERSON\ntest.person@example.com | +91 98765 43210 | https://example.com/me\nAddress: Flat 12, Sample Towers, Pune 411001\nBackend engineer, 6 years. Skills: Java, Spring Boot, Kafka.\n" + "Built payment services at a bank in Pune. " * 20
+KB = {"route": "kb", "category": "programs_fees", "search_query": "accelerator fee", "use_resume": False}
 ANSWER = {
     "answerable": True, "answer": "₹25,000.", "section_ids": ["S3.1"], "quote": "With Placement Support (₹25,000 incl. GST)",
 }
@@ -73,101 +74,99 @@ def alumnx(monkeypatch):
 
 
 @pytest.fixture
-def own(monkeypatch):
-    server = Google()
-    monkeypatch.setattr(services, "OWN_GEMINI_URL", server.url)
-    yield server
-    server.shutdown()
-
-
-@pytest.fixture
-def llm(pool, settings, alumnx, own):
-    keys = settings.model_copy(update={"gemini_fde_talent_hunt_key": "shared", "gemini_api_key": "mine"})
-    llm = services.build_llm(keys, pool)
+def llm(pool, settings, alumnx):
+    llm = services.build_llm(settings.model_copy(update={"gemini_fde_talent_hunt_key": "shared"}), pool)
+    groq = FakeProvider(name="groq", model="openai/gpt-oss-120b")
+    llm.providers.append(groq)
     llm._retry_delay = 0
     return llm
+
+
+def backup_answers(llm):
+    llm.providers[1].queue += [Classification(**KB), KBAnswer(**ANSWER)]
 
 
 def chat(llm, pool):
     return Chat(llm, load_sections(), Retriever(pool, llm))
 
 
-async def test_a_plain_question_uses_only_the_alumnx_key(llm, pool, alumnx, own):
+async def test_the_alumnx_key_does_every_step(llm, pool, alumnx):
     reply = await chat(llm, pool).reply("What does the placement plan cost?", [])
-    assert reply.kind == "answer" and len(alumnx.seen) == 3 and own.seen == []
+    assert reply.kind == "answer" and len(alumnx.seen) == 3
+    for stage in ("resume_extract", "rerank", "sentiment"):
+        await llm.complete(stage, [{"role": "user", "content": "short"}], Classification)
+    assert len(alumnx.seen) == 6 and llm.providers[1].calls == []
     assert {r["provider"] for r in await pool.fetch("select provider from llm_calls")} == {"alumnx"}
 
 
-@pytest.mark.parametrize("stage", ["resume_extract", "rerank", "a_stage_added_later"])
-async def test_only_listed_stages_may_use_the_alumnx_key(llm, alumnx, own, stage):
-    await llm.complete(stage, [{"role": "user", "content": "short"}], Classification)
-    assert alumnx.seen == [] and len(own.seen) == 1
+SECRETS = ("test.person", "98765", "example.com", "Flat 12", "411001")
 
 
-async def test_a_resume_is_not_sent_to_the_alumnx_key_even_when_everything_else_is_down(llm, alumnx, own):
-    own.status = 500
-    for stage in ("resume_extract", "rerank", *SHARED_STAGES - {"embed"}):
-        with pytest.raises(LLMUnavailable):
-            await llm.complete(stage, [{"role": "user", "content": RESUME}], Classification)
-    assert await llm.embed(RESUME) is None
-    assert own.seen and alumnx.seen == []
+async def test_contact_details_are_stripped_from_everything_sent_to_any_key(llm, alumnx):
+    history = [{"role": "user", "content": RESUME}, {"role": "assistant", "content": "I noted test.person@example.com."}, {"role": "user", "content": RESUME}]
+    for stage in ("classify", "answer", "resume_extract", "rerank"):
+        await llm.complete(stage, history, Classification)
+    await llm.embed(RESUME)
+    alumnx.status = 500
+    llm.providers[1].queue.append(Classification(**KB))
+    await llm.complete("resume_extract", history, Classification)
+    sent = json.dumps(alumnx.seen) + json.dumps(llm.providers[1].calls, default=str)
+    assert sent.count("Kafka") > 5 and not [x for x in SECRETS if x in sent]
 
 
-async def test_a_resume_pasted_into_the_chat_stays_off_the_alumnx_key(llm, pool, alumnx, own):
-    reply = await chat(llm, pool).reply(RESUME, [])
-    assert alumnx.seen == [] and len(own.seen) == 3 and reply.trace["private"] is True
-
-
-async def test_a_question_after_a_resume_or_job_search_stays_off_it_too(llm, pool, alumnx, own):
-    for history in (
-        [{"role": "user", "content": RESUME, "kind": None}, {"role": "assistant", "content": "Thanks.", "kind": "answer"}],
-        [{"role": "assistant", "content": "This fits your Kafka work at the bank.", "kind": "jobs"}],
-    ):
-        await chat(llm, pool).reply("What does the placement plan cost?", history)
-    assert alumnx.seen == [] and len(own.seen) == 6
+@pytest.mark.parametrize("line, kept", [
+    ("Address: 14 Sample Street, Pune", ""), ("Permanent Address - H.No 4-5/6, Sampleguda, Warangal", ""), ("Flat No. 302, Sample Residency, Hyderabad - 500081", ""),
+    ("12-3 Sample Nagar, Hyderabad", ""), ("221B Sample Road, Bengaluru, Karnataka 560001", ""), ("Pune, Maharashtra - 411 001, India", ""), ("PIN: 411001", ""),
+    ("Asha | 14 Sample Colony, Pune | AI Engineer", "AI Engineer"), ("asha at (408) 555-2019", "asha"), ("call 98765 \u2013 43210 or 98765/43210", "call"),
+    ("see https://asha.example.com/cv and www.asha.example.com", "see"), ("github.com/asha linkedin.com/in/asha", ""),
+])
+def test_contact_details_and_addresses_are_removed(line, kept):
+    [out] = clean([{"role": "user", "content": line}])
+    assert not any(x in out["content"] for x in ("Sample", "Warangal", "4110", "411 0", "5000", "5600", "98765", "43210", "555", "example", "/asha")) and kept in out["content"]
 
 
 @pytest.mark.parametrize("text", [
-    "mail me at priya.s@gmail.com", "call 98765 43210", "+91-98765-43210 is my number", "linkedin.com/in/priya-s", RESUME,
+    "Grew the service to 250000 users in 12 months", "Built 3 block storage tools and 12 road maps for 5 main products", "Address book app with React, 2019 - 2022", "Shipped 12 Data Layout tools",
+    "Is support@alumnx.com or +91 99490 14298 the right contact?", "Is https://alumnx.com/jobs the job board?", "What is the address of the Hyderabad office?",
+    "Does it run 18 Jan to 26 Feb 2027, 9 to 10 PM?", "Is linkedin.com/in/vijenderp the founder?", "Python, FastAPI, Node.js, ASP.NET, C++, 01/2021 - 12/2024",
 ])
-def test_personal_details_are_noticed(text):
-    assert looks_personal(text)
+def test_ordinary_text_is_left_alone(text):
+    assert clean([{"role": "user", "content": text}])[0]["content"] == text
 
 
-@pytest.mark.parametrize("text", [
-    "What does the Accelerator cost? Is it ₹25,000?", "Is support@alumnx.com or +91 99490 14298 the right contact?",
-    "Does it run 18 Jan to 26 Feb 2027, 9 to 10 PM?", "Is linkedin.com/in/vijenderp the founder?",
-])
-def test_ordinary_questions_are_not(text):
-    assert not looks_personal(text)
+def test_no_eval_question_or_made_up_resume_loses_a_word():
+    from app.evals import JOB_CASES, load_questions
+    texts = [q["question"] for q in load_questions()] + [c["resume"] for c in json.loads(JOB_CASES.read_text(encoding="utf-8"))]
+    assert [t for t in texts if clean([{"role": "user", "content": t}])[0]["content"] != t] == []
 
 
-async def test_the_order_is_alumnx_then_own_key_then_groq(settings, pool):
-    keys = settings.model_copy(update={"gemini_fde_talent_hunt_key": "a", "gemini_api_key": "b", "groq_api_key": "c"})
-    providers = services.build_llm(keys, pool).providers
-    assert [(p.name, p.model_for("answer")) for p in providers] == [
-        ("alumnx", "gemini-3.1-flash-lite"), ("gemini", "gemini-3.1-flash-lite"),
-        ("groq", "openai/gpt-oss-120b"), ("gemini", "gemini-helium"),
-    ]
+async def test_the_order_is_alumnx_then_groq_and_never_another_gemini_key(settings, pool, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "mine")
+    llm = services.build_llm(settings.model_copy(update={"gemini_fde_talent_hunt_key": "a", "groq_api_key": "c"}), pool)
+    assert [(p.name, p.model_for("answer")) for p in llm.providers] == [("alumnx", "gemini-3.1-flash-lite"), ("groq", "openai/gpt-oss-120b")]
+    assert [e.name for e in llm.embedders] == ["alumnx"] and not hasattr(settings, "gemini_api_key")
+    keys = settings.model_copy(update={"gemini_fde_talent_hunt_key": "a", "groq_api_key": "c"})
     assert [p.name for p in services.build_llm(keys, pool, fallback=False).providers] == ["alumnx"]
 
 
 @pytest.mark.parametrize("status, error, reason", [
     (502, "Upstream error", "overloaded"), (429, "Monthly budget used up", "budget"), (401, "Wrong key", "error"),
 ])
-async def test_when_the_alumnx_key_fails_the_own_key_answers_and_the_trace_says_so(llm, pool, alumnx, own, status, error, reason):
+async def test_when_the_alumnx_key_fails_groq_answers_and_the_trace_says_so(llm, pool, alumnx, status, error, reason):
     alumnx.status, alumnx.error = status, error
+    backup_answers(llm)
     reply = await chat(llm, pool).reply("What does the placement plan cost?", [])
-    assert reply.kind == "answer"
+    assert reply.kind == "answer" and reply.trace["search"]["by"] == "keywords only"
     events = await pool.fetch("select stage, from_provider, to_provider, reason from provider_events order by created_at")
-    assert [tuple(e) for e in events][0] == ("classify", "alumnx", "gemini", reason)
+    assert [tuple(e) for e in events][0] == ("classify", "alumnx", "groq", reason)
     assert {e["stage"] for e in events} == {"classify", "embed", "answer"}
 
 
-async def test_a_timeout_on_one_key_does_not_pause_the_other(llm, alumnx, own):
+async def test_a_timeout_on_one_key_does_not_pause_the_other(llm, alumnx):
     llm._paused_until[("alumnx", "gemini-3.1-flash-lite")] = float("inf")
+    backup_answers(llm)
     await llm.complete("classify", [{"role": "user", "content": "hi"}], Classification)
-    assert alumnx.seen == [] and len(own.seen) == 1
+    assert alumnx.seen == [] and len(llm.providers[1].calls) == 1
 
 
 async def spend(pool, usd, at=None):
@@ -177,10 +176,11 @@ async def spend(pool, usd, at=None):
     )
 
 
-async def test_the_key_stops_at_90_percent(llm, pool, alumnx, own):
+async def test_the_key_stops_at_90_percent(llm, pool, alumnx):
+    backup_answers(llm)
     alumnx.usage = {"budget_usd": 0.55, "spent_usd": 0.496}
     reply = await chat(llm, pool).reply("What does the placement plan cost?", [])
-    assert reply.kind == "answer" and alumnx.seen == [] and len(own.seen) == 3
+    assert reply.kind == "answer" and alumnx.seen == [] and len(llm.providers[1].calls) == 2
     assert {r["reason"] for r in await pool.fetch("select reason from provider_events")} == {"budget"}
 
 
@@ -217,7 +217,7 @@ async def test_the_alumnx_key_has_its_own_minute_limit_over_all_its_models(llm):
         for _ in range(14):
             assert (await llm.quota.reserve(model, 10, provider="alumnx")).id
     assert (await llm.quota.reserve("gemini-3.1-flash-lite", 10, provider="alumnx")).reason == "minute_limit"
-    slot = await llm.quota.reserve("gemini-3.1-flash-lite", 10, provider="gemini")
+    slot = await llm.quota.reserve("openai/gpt-oss-120b", 10, provider="groq")
     assert slot.id
     await llm.quota.settle(slot.id, Usage(1, 0, 1), "ok")
 
@@ -228,6 +228,7 @@ async def test_the_dashboard_shows_the_budget_and_which_key_answered(app, client
     assert (await client.get("/api/dashboard/budget")).status_code == 401
     chat_id = (await client.post("/api/conversations")).json()["id"]
     alumnx.status = 502
+    backup_answers(llm)
     await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "What does the placement plan cost?"})
     alumnx.usage = {"budget_usd": 0.55, "spent_usd": 0.11}
     llm.budget._next = datetime.now(UTC)
@@ -236,35 +237,10 @@ async def test_the_dashboard_shows_the_budget_and_which_key_answered(app, client
     assert (budget["budget_usd"], budget["spent_usd"], budget["stopped"]) == (0.55, 0.11, False) and "k" not in budget
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
     calls = [s for s in m["steps"] if s["type"] == "call"]
-    assert {(c["provider"], c["status"]) for c in calls} == {("alumnx", "failed"), ("gemini", "ok")} and m["private"] is False
+    assert {(c["provider"], c["status"]) for c in calls} == {("alumnx", "failed"), ("groq", "ok")}
     switch = next(s for s in m["steps"] if s["type"] == "switch")
-    assert (switch["from_provider"], switch["to_provider"]) == ("alumnx", "gemini")
+    assert (switch["from_provider"], switch["to_provider"]) == ("alumnx", "groq")
     stages = (await client.get("/api/dashboard/summary")).json()["stages"]
-    assert {s["provider"] for s in stages} == {"alumnx", "gemini"}
+    assert {s["provider"] for s in stages} == {"alumnx", "groq"}
     app.state.budget = None
     assert (await client.get("/api/dashboard/budget")).json() is None
-
-
-SHORT = "Test Person, Pune. Java Developer at Sample Corp, 2021-2024. Skills: Java, Spring Boot. B.Tech CSE. Find me jobs"
-
-
-@pytest.mark.parametrize("text", [
-    SHORT, "Skills: Java, Kafka", "I am a backend developer in Pune", "I have 6 years of experience in Java", "I worked at Sample Bank as an analyst",
-    "Data Analyst, Sample Foods, 2019 - 2022", "my name is Test Person", "Here is my resume", "(408) 555-2019", "+1 415 555 2019", "040-2765 1998",
-    "98765 - 43210", "98765 \u2013 43210", "98765/43210",
-])
-def test_short_personal_messages_are_noticed(text):
-    assert looks_personal(text)
-
-
-def test_no_eval_question_is_taken_for_a_resume():
-    from app.evals import load_questions
-    assert [q["question"] for q in load_questions() if looks_personal(q["question"])] == []
-
-
-async def test_a_short_pasted_resume_keeps_the_whole_chat_off_the_alumnx_key(app, client, llm, pool, alumnx, own):
-    app.state.chat = chat(llm, pool)
-    chat_id = (await client.post("/api/conversations")).json()["id"]
-    for text in (SHORT, *["What does the placement plan cost?"] * 6):  # far past the 8 messages a model is shown
-        assert (await client.post(f"/api/conversations/{chat_id}/messages", json={"text": text})).status_code == 200
-    assert alumnx.seen == [] and len(own.seen) == 21

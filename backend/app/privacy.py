@@ -1,30 +1,32 @@
-"""Decides what may go to the organiser's Gemini key, whose traffic is logged and read by the organisers.
+"""Strips contact details from everything a user types or uploads, before any model sees it.
 
-Resume uploads can never reach it: their steps are not in SHARED_STAGES. For typed chat this file can only recognise
-signs of personal text, so it leans towards "personal": a wrong guess only means that our own key answers.
+The organisers log and can read all traffic on the Gemini key. This finds emails, phone numbers, links and postal
+addresses written in the usual ways. It can't recognise every one, and it doesn't look for names.
 """
 import re
 
-# Only these steps may use that key. Anything else, such as reading a resume or ranking jobs for one, never can.
-SHARED_STAGES = frozenset({"classify", "embed", "answer", "sentiment"})
-LONG_MESSAGE = 400  # a pasted resume is long. Questions are not
-
-ALUMNX_CONTACTS = re.compile(r"(?<![\w.+-])[\w.+-]{1,64}@alumnx\.com|(\+?91[\s-]*)?99490[\s-]*14298|linkedin\.com/in/vijenderp\b", re.I)
+ALUMNX_OWN = re.compile(
+    r"[\w.+-]{1,64}@alumnx\.com|(\+?91[\s-]*)?99490[\s-]*14298|(https?://)?(www\.)?alumnx\.com(/[\w/-]*)?|linkedin\.com/in/vijenderp", re.I,
+)
 # Lengths are limited so that a huge unbroken text can't make the search slow.
 CONTACT = re.compile(
-    r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.\w{2,}"  # an email address
-    r"|(?<!\d)\(?(?:\+?\d[\s().\-–—/]{0,3}){10,}"  # a phone number: ten digits or more
+    r"https?://\S+|\bwww\.\S+"
+    r"|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{2,63}){1,4}"  # an email address
+    r"|(?<!\d)\(?(?:\+?\d(?:[^\S\n]|[().\-–—/]){0,3}){10,}"  # a phone number: ten digits or more
     r"|\b(?:linkedin\.com/in|github\.com)/[\w-]+", re.I,
 )
-ABOUT_ME = re.compile(
-    r"\b(my name is|my (resume|cv|profile|skills|background)|(resume|cv) (of|for)|curriculum vitae"
-    r"|i(’|')?(m| am) (a|an|currently|working)\b|i (have |’ve |'ve )?(work(ed)?|built|led) (at|as|for|in|with|on)\b"
-    r"|i(’|'| ha)ve (over |about |around )?\d+\+? ?(years|yrs|months)|\d+\+? ?(years|yrs)(’|')? (of )?(\w+ )?experience"
-    r"|b\.? ?tech|m\.? ?tech|b\.sc|m\.sc|b\.e\.|bca|mca)\b"
-    r"|\b(skills|work experience|experience|education|projects|employment)\s*:"
-    r"|\b(19|20)\d\d\s*(-|–|—|to)\s*((19|20)\d\d|present|now|today|current)\b", re.I,
-)
 YEAR = re.compile(r"(?<!\d)(19|20)\d\d(?!\d)")
+
+REST = r"[^\n|•]{0,160}"  # an address runs to the end of its line, or to the next divider
+STREET = r"(?:Street|Road|Nagar|Colony|Lane|Avenue|Layout|Marg|Society|Apartments|Enclave|Vihar|Residency)"
+ADDRESS = re.compile(
+    rf"(?i:\b(?:(?:current|permanent|home|postal|residential)\s+)?address\s*[:\-–]){REST}"
+    rf"|(?i:\bpin(?:\s?code)?\s*[:\-–]?\s*)\d{{3}}\s?\d{{3}}\b"
+    rf"|(?i:\b(?:flat|house|plot|door|apartment|apt|h\.?\s?no|d\.?\s?no)\b\.?\s*(?:no\b\.?)?\s*[:#-]?\s*)\d{REST}"
+    rf"|(?<![\w.])\d{{1,5}}[\w/-]{{0,8}},?\s+(?:[A-Z][\w']{{0,30}}\s+){{1,4}}{STREET}\b(?=\s*(?:[,|•\n]|$)|\s+(?:No|\d)){REST}"
+    # A line that ends in a PIN code: "Pune, Maharashtra - 411 001, India"
+    rf"|(?<![^\n|•])[^\n|•\d]{{2,80}}(?:[-–,]\s*|(?i:telangana|karnataka|maharashtra|pradesh|nadu|delhi|kerala|gujarat|bengal|punjab|haryana|rajasthan)\s+)[1-9]\d{{2}}\s?\d{{3}}(?!\d)(?:,?\s*India)?"
+)
 
 
 def _is_dates(match: str) -> bool:
@@ -34,23 +36,18 @@ def _is_dates(match: str) -> bool:
     return sum(len(n) for n in re.findall(r"\d{3,}", YEAR.sub(" ", match))) <= 3
 
 
-def has_contact(text: str) -> bool:
-    return any(not _is_dates(m[0]) for m in CONTACT.finditer(ALUMNX_CONTACTS.sub(" ", text)))
-
-
-def looks_personal(text: str) -> bool:
-    return len(text) > LONG_MESSAGE or has_contact(text) or ABOUT_ME.search(text) is not None
+def _contacts(text: str) -> str:
+    def strip(m: re.Match) -> str:
+        own = ALUMNX_OWN.match(m[0])
+        return m[0] if _is_dates(m[0]) or (own and not re.search(r"\w", m[0][own.end():])) else "[contact] "
+    return CONTACT.sub(strip, text)
 
 
 def redact(text: str) -> str:
-    """Remove contact details, before a resume reaches any model."""
-    text = re.sub(r"https?://\S+", "[link]", text)
-    return CONTACT.sub(lambda m: m[0] if _is_dates(m[0]) else "[contact] ", text)
+    return ADDRESS.sub("[address] ", _contacts(text))
 
 
-def may_share(stage: str, messages: list[dict]) -> bool:
-    """Our own replies can be long, so only the user's messages are judged by length. The rules and chunks are ours."""
-    return stage in SHARED_STAGES and not any(
-        looks_personal(m["content"]) if m["role"] == "user" else has_contact(m["content"])
-        for m in messages if m["role"] != "system"
-    )
+def clean(messages: list[dict]) -> list[dict]:
+    """What may be sent to a model. The system prompt is ours, and our replies quote Alumnx's own office address."""
+    strip = {"user": redact, "assistant": _contacts}
+    return [m | {"content": strip[m["role"]](m["content"])} if m["role"] in strip else m for m in messages]

@@ -84,7 +84,7 @@ export type JobSearch = { keywords: string[]; found: number; ranked: boolean; sh
 export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null }[] }
 export type Trace = Counts & {
   id: string; at: string; question: string; reply: string; kind: string; category: string | null; sources: Source[]
-  route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null; search?: Search | null; jobs?: JobSearch | null; private?: boolean
+  route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null; search?: Search | null; jobs?: JobSearch | null
   ms: number | null; tokens: number; cost_usd: number; steps: Step[]
 }
 export type EvalResult = {

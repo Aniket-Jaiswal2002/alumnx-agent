@@ -70,7 +70,7 @@ async def read_file(data: bytes) -> str:
 
 async def extract_profile(llm, text: str, **call) -> Profile:
     messages = [{"role": "system", "content": EXTRACT_PROMPT}, {"role": "user", "content": redact(text[:MAX_CHARS + 200])[:MAX_CHARS]}]
-    found = await llm.complete("resume_extract", messages, Profile, **call | {"private": True})
+    found = await llm.complete("resume_extract", messages, Profile, **call)
     short = lambda items, n: [redact(i).strip()[:60] for i in items if i.strip()][:n]  # noqa: E731
     return Profile(
         skills=short([s for s in found.skills if mentions(text, s)], 15),  # nothing the resume doesn't say

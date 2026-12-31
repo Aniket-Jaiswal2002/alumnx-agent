@@ -145,7 +145,7 @@ async def test_a_question_that_is_only_the_company_name_is_still_searched(pool):
     assert (await retriever(pool, embedder).search("Alumnx")).chunks and embedder.asked[-1] == "Alumnx"
 
 
-KB = Classification(route="kb", category="programs_fees", search_query="price of the plan with placement support")
+KB = Classification(route="kb", category="programs_fees", search_query="price of the plan with placement support", use_resume=False)
 PLANS = by_heading("S3.1", "The two plans")
 
 

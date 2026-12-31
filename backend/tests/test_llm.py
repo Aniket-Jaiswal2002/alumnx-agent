@@ -128,7 +128,7 @@ async def test_nothing_is_sent_after_the_deadline(pool):
 async def test_old_history_is_dropped_to_fit_a_small_per_minute_limit(pool):
     messages = [
         {"role": "system", "content": "s" * 4400},
-        *({"role": "user", "content": f"{i}" * 4400} for i in range(4)),
+        *({"role": "user", "content": c * 4400} for c in "abcd"),
         {"role": "user", "content": "the question"},
     ]
     p = fake_groq(Word(word="ok"))

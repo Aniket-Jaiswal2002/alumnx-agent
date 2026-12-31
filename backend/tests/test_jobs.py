@@ -24,7 +24,7 @@ from test_resume import LINES, make_pdf
 FIXTURES = Path(__file__).parent / "fixtures" / "mcp"
 SECRET = "https://jobs.test/mcp/very-secret-link"
 PROFILE = Profile(skills=["Python", "FastAPI", "RAG", "Docker"], years_experience=3, roles=["AI Engineer"], qualifications=["B.Tech"], summary="Builds search services.")
-JOBS_ROUTE = Classification(route="jobs", category="jobs", search_query="AI Engineer")
+JOBS_ROUTE = Classification(route="jobs", category="jobs", search_query="AI Engineer", use_resume=True)
 
 
 def saved(name):
@@ -280,7 +280,7 @@ async def test_if_only_ranking_fails_the_boards_order_is_shown(app, make):
 
 
 async def test_when_the_board_is_down_chat_still_works(client, make):
-    kb = Classification(route="kb", category="programs_fees", search_query="")
+    kb = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
     make(Board(error=JobsUnavailable()), JOBS_ROUTE, kb, KBAnswer(answerable=True, answer="Five.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort"))
     chat_id = (await client.post("/api/conversations")).json()["id"]
     r = await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "Find AI jobs"})
@@ -301,7 +301,7 @@ async def test_a_follow_up_uses_the_saved_profile(client, make):
 
 async def test_a_typed_search_needs_no_resume(client, make):
     board = Board(job(1))
-    make(board, JOBS_ROUTE.model_copy(update={"search_query": "React jobs in Hyderabad"}), Ranking(items=[item(1, matched_skills=["Python"])]))
+    make(board, JOBS_ROUTE.model_copy(update={"search_query": "React jobs in Hyderabad", "use_resume": False}), Ranking(items=[item(1, matched_skills=["Python"])]))
     chat_id = (await client.post("/api/conversations")).json()["id"]
     r = (await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "React jobs in Hyderabad"})).json()
     assert r["jobs"][0]["matched_skills"] == [] and board.asked[0][1] == ["React jobs in Hyderabad", "React", "Hyderabad"]
@@ -315,7 +315,7 @@ async def test_the_dashboard_explains_a_job_reply(app, client, make):
     await client.post("/api/dashboard/login", json={"passcode": "open"})
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
     assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "used_resume": True}
-    assert m["private"] is True and [s["stage"] for s in m["steps"]] == ["resume_extract", "rerank"]
+    assert [s["stage"] for s in m["steps"]] == ["resume_extract", "rerank"]
 
 
 @pytest.mark.parametrize("text, skill, found", [
@@ -345,3 +345,46 @@ async def test_too_many_uploads_are_stopped_before_the_file_is_read(client, make
     monkeypatch.setattr("app.api.MESSAGES_PER_WINDOW", 0)
     _, r = await upload(client, b"MZ not a resume")
     assert r.status_code == 429
+
+
+@pytest.mark.parametrize("years, experience, hidden", [
+    (3, "5-8 yrs", True), (3, "5+ yrs", True), (3, "4-6 yrs", False), (3, "3+ yrs", False), (6, "8+ yrs", True), (0, "2+ yrs", True), (0, "0-2 yrs", False),
+])
+def test_jobs_that_need_clearly_more_experience_are_hidden(years, experience, hidden):
+    assert wrong_level(job(1, experience=experience), years) is hidden
+
+
+async def test_a_typed_search_after_a_resume_follows_the_words(client, make):
+    react = job(1, title="Frontend Engineer", skills=("React",), experience="5-8 yrs")
+    board = Board(react)
+    provider = make(
+        board, PROFILE, JOBS_ROUTE.model_copy(update={"search_query": "React", "use_resume": False}),
+        Ranking(items=[item(1, matched_skills=["Python"], why="Your Python work fits this React role.")]),
+    )
+    chat_id, _ = await upload(client)
+    r = (await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "Find React jobs"})).json()
+    assert board.asked[1] == ("React", ["React"])
+    sent = provider.calls[-1]["messages"][-1]["content"]
+    assert "RESUME\nnone" in sent and "FastAPI" not in sent
+    [card] = r["jobs"]
+    assert (card["title"], card["matched_skills"], card["why"]) == ("Frontend Engineer", [], "The listing mentions React.")
+
+
+async def test_contact_details_typed_into_a_search_do_not_reach_the_board(client, make):
+    board = Board(job(1))
+    make(board, JOBS_ROUTE.model_copy(update={"search_query": "Python jobs, mail asha@example.com", "use_resume": False}), Ranking(items=[item(1)]))
+    chat_id = (await client.post("/api/conversations")).json()["id"]
+    await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "Python jobs, mail asha@example.com"})
+    assert "Python" in json.dumps(board.asked) and "asha" not in json.dumps(board.asked)
+
+
+async def test_a_typed_search_never_claims_a_match_the_listing_does_not_show(app, make):
+    hr = job(1, title="HR Partner", skills=("Hiring",), location="Mumbai, India")
+    unlisted = job(2, title="Software Engineer", skills=())
+    make(Board(hr, unlisted, job(3, skills=("React.js",))), Ranking(items=[
+        item(1, 45, why="Your work fits.", gap="no React mentioned"), item(2, 60, why="Your work fits."), item(3, 90, why="Your work fits."),
+    ]))
+    reply = await app.state.jobs.recommend(None, "React remote")
+    assert [(j["title"], j["why"]) for j in reply.jobs] == [
+        ("AI Engineer 3", "The listing mentions React."), ("Software Engineer", "The listing doesn't mention React or remote, so check its details."),
+    ]

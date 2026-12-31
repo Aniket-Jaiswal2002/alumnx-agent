@@ -11,7 +11,7 @@ from app.llm.client import LLM
 from app.llm.quota import Quota
 from conftest import FakeProvider, browser, fake_groq
 
-KB = Classification(route="kb", category="programs_fees", search_query="")
+KB = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
 GOOD = KBAnswer(answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort")
 INVENTED = GOOD.model_copy(update={"answer": "Fifty leaders.", "quote": "limited to 50 leaders per cohort"})
 DOWN = ProviderError("down", retry=False)

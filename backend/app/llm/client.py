@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from ..privacy import may_share
+from ..privacy import clean, redact
 from .base import MAX_OUTPUT_TOKENS, BadOutput, BudgetUsed, LLMUnavailable, Overloaded, Provider, ProviderError, RateLimited, Usage
 from .budget import Budget
 from .prices import cost_usd
@@ -50,14 +50,14 @@ class LLM:
     async def complete(
         self, stage: str, messages: list[dict], schema: type[T],
         conversation_id: UUID | None = None, message_id: UUID | None = None, deadline: float = math.inf,
-        keep_trying: bool = False, private: bool = False,
+        keep_trying: bool = False,
     ) -> T:
         """deadline is a time.monotonic() value. No attempt starts or runs past it.
 
         keep_trying asks every model again until the deadline, as long as one of them was only busy.
-        private marks text about a person, such as anything from a resume. It never goes to the organiser's key.
+        This and embed are the only ways to reach a model, so contact details are stripped here.
         """
-        providers, first_round = self._allowed(self.providers, stage, messages, private), True
+        providers, messages, first_round = self.providers, clean(messages), True
         while True:
             reasons = set()
             for i, provider in enumerate(providers):
@@ -81,17 +81,11 @@ class LLM:
             first_round = False
             await asyncio.sleep(self._round_delay)
 
-    def _allowed(self, choices: list, stage: str, messages: list[dict], private: bool) -> list:
-        """The organiser's key is left out unless this text may be shared. This is the only way to reach any key."""
-        share = not private and may_share(stage, messages)
-        return [c for c in choices if share or c.name != ALUMNX]
-
     async def embed(
         self, text: str, conversation_id: UUID | None = None, message_id: UUID | None = None, deadline: float = math.inf,
-        private: bool = False,
     ) -> list[float] | None:
         """The question as a vector, or None if that failed. The search then goes by keywords alone."""
-        embedders = self._allowed(self.embedders, "embed", [{"role": "user", "content": text}], private)
+        text, embedders = redact(text), self.embedders
         ends = min(deadline, time.monotonic() + EMBED_SECONDS)
         for i, embedder in enumerate(embedders):
             backup = embedders[i + 1] if i + 1 < len(embedders) else None

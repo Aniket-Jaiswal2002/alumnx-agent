@@ -99,9 +99,8 @@ Question categories, human feedback, AI sentiment, tokens and cost by stage, a c
 ### Model use
 One interface, `complete(stage, messages, schema)`, with Gemini and Groq versions behind it. The primary and fallback are environment settings.
 
-- **Gemini `gemini-3.1-flash-lite`, prepaid, is the primary** for every stage and for evals. On 30 Dec it got 10 of 10 test questions right in a median 3.7 seconds, at about a sixth of the cost of `gemini-helium`. About $5 is added on 31 Dec.
-- **`gemini-helium` is the last resort,** after Groq.
-- **Keys (31 Dec):** the Alumnx key serves sorting, search, answers and sentiment; our own Gemini key comes next, then Groq. The organisers can read everything sent with the Alumnx key, so resume and job-ranking steps can't use it, nor can messages that look personal. It stops at 90% of its $0.55 monthly budget.
+- **Gemini `gemini-3.1-flash-lite` is the primary** for every stage and for evals. On 30 Dec it got 10 of 10 test questions right in a median 3.7 seconds, at about a sixth of the cost of `gemini-helium`.
+- **Keys (31 Dec, final):** the Alumnx key does every step, resumes included, and Groq's free tier is the only backup. No other Gemini key is used. The organisers can read everything sent with their key, so emails, phone numbers, links and postal addresses are stripped before every model call. It stops at 90% of its $0.55 monthly budget.
 - **Groq is the fallback:** `gpt-oss-20b` for `classify` and `sentiment`, `gpt-oss-120b` for the rest. Its free limits cover only about 26 uncached answers a day, so it is a backup, not a second main provider.
 - On a rate limit, retry once and then use the other provider. If no model is available, reply with the closest KB section word for word and its source, chosen by keyword match, and show jobs in portal order.
 - Contact details are removed from resumes before any model sees them.

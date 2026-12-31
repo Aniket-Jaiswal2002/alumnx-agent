@@ -34,6 +34,7 @@ export const count = (n: number) => n.toLocaleString('en-IN')
 export const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 export const model = (name: string) => name.replace('openai/', '')
+// "gemini" is a key used until 31 Dec 2026. Older messages still show it.
 const KEYS: Record<string, string> = { alumnx: 'Alumnx key', gemini: 'own Gemini key', groq: 'Groq key' }
 /** The model and whose key paid for it. */
 export const source = (name: string, provider?: string | null) => model(name) + (provider && KEYS[provider] ? ` (${KEYS[provider]})` : '')

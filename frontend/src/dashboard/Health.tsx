@@ -18,7 +18,7 @@ function KeyBudget({ budget: b }: { budget: Budget }) {
         <span className={b.stopped ? 'full' : ''} style={{ width: `${used}%` }} /><i style={{ left: `${(b.stop_at_usd / b.budget_usd) * 100}%` }} />
       </div>
       <p className="note">
-        {b.stopped ? 'Stopped: our own Gemini key and Groq answer until the budget resets on the 1st.' : `${used}% used. Stops at ${usd(b.stop_at_usd)}, so it never runs out in the middle of a chat.`}
+        {b.stopped ? 'Stopped: Groq answers until the budget resets on the 1st.' : `${used}% used. Stops at ${usd(b.stop_at_usd)}, so it never runs out in the middle of a chat.`}
         {' '}From {b.source}{b.checked_at && `, ${when(b.checked_at)} IST`}.
       </p>
     </section>

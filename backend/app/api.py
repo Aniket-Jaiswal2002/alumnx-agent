@@ -87,8 +87,7 @@ async def send_message(body: NewMessage, request: Request, conversation: Convers
         raise HTTPException(422, "Please keep messages under 2,000 characters.")
 
     async def answer(history: list[dict], question_id: UUID) -> Reply:
-        private = await request.app.state.store.is_private(conversation)
-        return await request.app.state.chat.reply(text, history, conversation, question_id, private)
+        return await request.app.state.chat.reply(text, history, conversation, question_id)
 
     return await _respond(request, conversation, browser, body.id or uuid4(), text, answer)
 

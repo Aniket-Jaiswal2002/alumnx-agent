@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Never call `post_job`, including in tests. Allowed MCP tools: `search_jobs_by_resume`, `search_jobs_by_keyword`.
-- `ALUMNX_MCP_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GEMINI_FDE_TALENT_HUNT_KEY`, `DATABASE_URL`, `DASHBOARD_PASSCODE` and `COOKIE_SECRET` live only in environment variables: never in code, git, logs or the video.
+- `ALUMNX_MCP_URL`, `GROQ_API_KEY`, `GEMINI_FDE_TALENT_HUNT_KEY`, `DATABASE_URL`, `DASHBOARD_PASSCODE` and `COOKIE_SECRET` live only in environment variables: never in code, git, logs or the video.
 - Test only with your own resume or a made-up one. Only made-up resumes go in git.
 - The resume file is never written to disk or the database. Store extracted fields only.
 - KB source: `kb/alumnx-kb-2026-12-29.txt` (UTF-8 with BOM, 23 numbered sections).
@@ -170,7 +170,7 @@ USD per 1M tokens, checked on the providers' pages on 30 Dec 2026:
 | `gemini-helium` | 1.50 | 0.075 | 7.50 |
 | `gemini-3.1-flash-lite` | 0.25 | 0.025 | 1.50 |
 
-The order is `gemini-3.1-flash-lite`, Groq, then `gemini-helium` (decided 30 Dec). When Groq takes over, it uses 20b for `classify` and `sentiment`, and 120b for the rest.
+The order is `gemini-3.1-flash-lite`, then Groq. When Groq takes over, it uses 20b for `classify` and `sentiment`, and 120b for the rest.
 
 **Quota rules**
 
@@ -274,9 +274,9 @@ The organiser asked to send only the relevant parts. This replaces the whole-KB 
 ## 31 December: the Alumnx key
 
 - [x] Every Gemini call uses `generate_content`; the organiser's proxy answers 404 to the Interactions API.
-- [x] Order: Alumnx key, own Gemini key, Groq, then `gemini-helium` on the own key. Stops at 90% of the budget (`llm/budget.py`).
-- **For Tasks 7 to 9:** call the model with stages `resume_extract` and `rerank`. They are not in `privacy.SHARED_STAGES`, so the Alumnx key is left out. Never add them. Job replies must be saved with `kind="jobs"`, which keeps the messages after them off that key.
-- **For Task 10:** use the stage `sentiment`, and pass `private=True` for a chat with a resume or job reply.
+- [x] Order: Alumnx key, then Groq, for every step (changed later on 31 Dec, after the organiser's answer on resumes). Stops at 90% of the budget (`llm/budget.py`).
+- [x] `privacy.clean` strips contact details in `LLM.complete` and `LLM.embed`, the only ways to reach a model.
+- **For Task 10:** use the stage `sentiment`. It needs nothing extra for privacy.
 
 ## 1 January: resume and jobs
 
@@ -303,7 +303,7 @@ These replace anything different in Tasks 1 to 6.
 - 30% of a score is the checked share of skills. Gemini runs at temperature 0.
 - `evals/run_jobs.py` and the job gate are in place.
 - Files are read by `jobs/reader.py` in a separate process, one at a time, with time and memory limits.
-- Once a chat holds something personal, it stays off the Alumnx key.
+- A typed search for a skill or role ignores the resume (`Classification.use_resume`).
 
 ### Task 7: Read a resume safely
 
