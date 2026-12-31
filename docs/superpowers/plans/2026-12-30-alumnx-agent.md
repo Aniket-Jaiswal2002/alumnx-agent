@@ -302,6 +302,8 @@ These replace anything different in Tasks 1 to 6.
 - Jobs have no description on the board, so ranking uses title, level, place, mode and skills.
 - 30% of a score is the checked share of skills. Gemini runs at temperature 0.
 - `evals/run_jobs.py` and the job gate are in place.
+- Files are read by `jobs/reader.py` in a separate process, one at a time, with time and memory limits.
+- Once a chat holds something personal, it stays off the Alumnx key.
 
 ### Task 7: Read a resume safely
 

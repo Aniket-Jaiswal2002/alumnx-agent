@@ -15,7 +15,7 @@ URL = re.compile(r"https://(?:www\.)?alumnx\.com/jobs/([\w-]+)")
 
 log = logging.getLogger(__name__)
 # These libraries write the address they connect to in their logs, and the address is a personal secret.
-for name in ("mcp", "httpx", "httpx2", "httpcore", "httpcore2"):
+for name in ("mcp", "client", "httpx", "httpx2", "httpcore", "httpcore2"):
     logging.getLogger(name).setLevel(logging.CRITICAL)
 
 

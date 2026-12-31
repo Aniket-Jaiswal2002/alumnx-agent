@@ -151,12 +151,14 @@ class Chat:
         self._llm, self._sections, self._retriever, self._jobs = llm, sections, retriever, jobs
 
     async def reply(
-        self, text: str, history: list[dict], conversation_id: UUID | None = None, message_id: UUID | None = None
+        self, text: str, history: list[dict], conversation_id: UUID | None = None, message_id: UUID | None = None,
+        private: bool = False,
     ) -> Reply:
+        """private: this chat held something personal before, perhaps too long ago to be in history."""
         recent = [{"role": m["role"], "content": m["content"]} for m in history[-CONTEXT_MESSAGES:]]
         started = time.monotonic()
         # Job replies describe the person's resume. Anything personal stays off the organiser's logged key.
-        private = any(m.get("kind") == "jobs" for m in history[-CONTEXT_MESSAGES:]) or not may_share(
+        private = private or any(m.get("kind") == "jobs" for m in history[-CONTEXT_MESSAGES:]) or not may_share(
             "answer", [*recent, {"role": "user", "content": text}]
         )
         call = {

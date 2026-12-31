@@ -11,7 +11,7 @@ from uuid import UUID
 import asyncpg
 
 from .chat import Reply
-from .jobs.words import mentions
+from .jobs.words import false_claims, mentions
 from .kb import KB_PATH, contains
 from .retrieval import EMBEDDINGS, Chunk
 
@@ -108,7 +108,7 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
         return "no_reply", "The jobs were not ranked"
     skills = {s for j in case["jobs"] for s in j["skills"]}
     for c in cards:
-        if false := [s for s in skills if mentions(c["why"], s) and not mentions(case["resume"], s) and not mentions(c["title"], s)]:
+        if false := false_claims(c["why"], c["title"], skills, case["resume"]):
             return "unsupported", f'The reason for "{c["title"]}" claims {false[0]}, which is not in the resume'
         if false := [s for s in c["matched_skills"] if not mentions(case["resume"], s)]:
             return "unsupported", f'"{c["title"]}" lists {false[0]} as matched, which is not in the resume'

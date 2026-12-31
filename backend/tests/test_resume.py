@@ -1,12 +1,15 @@
 """Reading resumes. Every resume here is made up."""
+import asyncio
 import io
+import time
 import zipfile
 
 import pytest
 from docx import Document
 from pypdf import PdfReader, PdfWriter
 
-from app.jobs.resume import MAX_BYTES, ResumeError, extract_text
+from app.jobs import resume
+from app.jobs.reader import MAX_BYTES, ResumeError, extract_text
 from app.privacy import redact
 
 LINES = [
@@ -76,3 +79,35 @@ def test_contact_details_are_removed_and_the_rest_stays():
         assert gone not in text
     for kept in ("2019 - 2023", "2019-2023 2015-2019", "01.2019-03.2021", "Python 3.11"):
         assert kept in text
+
+
+def test_dates_next_to_numbers_stay():
+    for text in ("2019-2021 10 projects", "12/05/2019 - 14/06/2021", "2021-03-15 2022-04-16"):
+        assert redact(text) == text
+
+
+def test_redacting_a_huge_unbroken_text_is_fast():
+    started = time.monotonic()
+    redact("a" * 200_000)
+    redact("a." * 100_000)
+    assert time.monotonic() - started < 1
+
+
+async def test_a_file_that_takes_too_long_is_stopped(monkeypatch):
+    monkeypatch.setattr(resume, "READ_SECONDS", 0.01)
+    with pytest.raises(ResumeError, match="took too long"):
+        await resume.read_file(make_pdf(LINES))
+
+
+async def test_a_file_is_read_in_a_separate_process_without_our_secrets(monkeypatch):
+    seen, real = {}, asyncio.create_subprocess_exec
+
+    async def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return await real(*args, **kwargs)
+    monkeypatch.setenv("GEMINI_API_KEY", "secret")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spy)
+    assert "FastAPI" in await resume.read_file(make_docx(LINES))
+    assert "GEMINI_API_KEY" not in seen["env"]
+    with pytest.raises(ResumeError, match="password"):
+        await resume.read_file(make_pdf(LINES, password="secret"))

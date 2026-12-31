@@ -9,7 +9,7 @@ from ..chat import REPLY_SECONDS, Reply
 from ..llm.base import LLMUnavailable, Out
 from .portal import Job, JobsClient, JobsUnavailable
 from .resume import Profile, extract_profile
-from .words import mentions, plain
+from .words import false_claims, mentions, plain
 
 MAX_TO_RANK, SHOWN, MIN_SCORE = 20, 5, 40
 BOARD_DOWN = "Alumnx Jobs isn't responding right now. Please try again shortly."
@@ -69,6 +69,8 @@ class JobCard(BaseModel):
 def years_asked(experience: str) -> tuple[int | None, int | None]:
     if re.search(r"fresher", experience, re.I):
         return 0, 0
+    if re.search(r"month", experience, re.I):
+        return 0, 1
     if not (m := re.search(r"(\d+)\s*(?:-\s*(\d+)|(\+))?", experience)):
         return None, None
     return int(m[1]), int(m[2]) if m[2] else None
@@ -78,7 +80,7 @@ def wrong_level(job: Job, years: float) -> bool:
     """The board often says "Fresher" for jobs that didn't state a level, even a head of technology, so the title counts too."""
     low, _ = years_asked(job.experience)
     starter = re.search(r"\b(intern|internship|trainee|co-op|graduate|freshers?)\b", job.title, re.I)
-    senior = re.search(r"\b(senior|sr|staff|principal|head|lead|manager|architect|director|ii|iii)\b", job.title, re.I)
+    senior = re.search(r"\b(senior|sr|staff|principal|head|lead(?! generation)|manager|architect|director|ii|iii)\b", job.title, re.I)
     return bool((low is not None and low > years + 2) or (starter and years >= 2) or (senior and years < 2))
 
 
@@ -119,7 +121,7 @@ def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills
     if profile:  # "RAG" as the person wrote it, not the board's "Rag"
         matched = list(dict.fromkeys(next((p for p in profile.skills if plain(p) == plain(s)), s) for s in matched))
     why = item.why.strip()
-    if profile and any(mentions(why, s) and not mentions(has, s) and not mentions(job.title, s) for s in known_skills):
+    if profile and false_claims(why, job.title, known_skills, has):
         why = f"It uses your skills in {listed(matched[:3])}." if matched else f"It is close to your work as {(profile.roles or ['you do now'])[0]}."
     return make_card(job, score=blend(item.score, job, profile), matched_skills=matched[:6], gap="" if NO_GAP.fullmatch(item.gap.strip()) else item.gap.strip(), why=why)
 

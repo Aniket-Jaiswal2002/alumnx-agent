@@ -117,6 +117,24 @@ test('a reply that arrives after switching chats does not land in the wrong one'
   expect(screen.queryByText(ANSWER.content)).not.toBeInTheDocument()
 })
 
+test('coming back to a chat keeps a message that is still being sent', async () => {
+  const finish: ((r: Response) => void)[] = []
+  routes['POST /api/conversations/c1/messages'] = () => new Promise((r) => finish.push(r))
+  routes['GET /api/conversations'] = () => json([{ id: 'c1', title: 'Fees', updated_at: ANSWER.created_at }])
+  routes['GET /api/conversations/c1'] = () => json({ id: 'c1', title: 'Fees', usage: ANSWER.usage, messages: [] })
+  render(<ChatPage />)
+  await send('first')
+  await waitFor(() => expect(finish).toHaveLength(1))
+  await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+  await userEvent.click(screen.getByRole('button', { name: /Fees/ }))
+  await send('second')
+  await waitFor(() => expect(finish).toHaveLength(2))
+  routes['GET /api/conversations/c1'] = () => json({ id: 'c1', title: 'Fees', usage: ANSWER.usage, messages: [ANSWER] })
+  finish[0](json(ANSWER))
+  await screen.findByText(ANSWER.content)
+  expect(within(log()).getByText('second')).toBeInTheDocument()
+})
+
 test('when the models are busy, Ask again sends the question once more as a new message', async () => {
   const busy = { ...ANSWER, id: 'a3', kind: 'error', content: 'Please ask again in about a minute.', sources: [] }
   routes['POST /api/conversations/c1/messages'] = () => json(busy)

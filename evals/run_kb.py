@@ -35,7 +35,7 @@ SECONDS_APART = 7  # three calls a question, and the Alumnx key allows 30 a minu
 USAGE = """
 select stage, count(*) as calls, avg(input_tokens)::float as input, avg(cached_tokens)::float as cached,
   avg(output_tokens)::float as output, avg(cost_usd)::float as cost
-from llm_calls where message_id is null and created_at >= $1 and status = 'ok' group by 1
+from llm_calls where stage in ('classify', 'embed', 'answer') and message_id is null and created_at >= $1 and status = 'ok' group by 1
 """
 
 
@@ -75,7 +75,7 @@ async def main(held_out: bool, full_kb: bool, fast: bool) -> None:
     for _ in range(ROUNDS):
         await asyncio.gather(*(ask(q, turn) for turn, q in enumerate([q for q in questions if q["id"] in waiting])))
     cost = await pool.fetchval(
-        "select coalesce(sum(cost_usd), 0)::float from llm_calls where message_id is null and created_at >= $1", started
+        "select coalesce(sum(cost_usd), 0)::float from llm_calls where stage in ('classify', 'embed', 'answer') and message_id is null and created_at >= $1", started
     )
     usage = {r["stage"]: dict(r) for r in await pool.fetch(USAGE, started)}
     per_query = {k: sum(u[k] for u in usage.values()) for k in ("input", "cached", "output", "cost")}

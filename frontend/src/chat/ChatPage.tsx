@@ -73,7 +73,9 @@ export default function ChatPage() {
         setMessages((m) => [...m, { id: `sent-${reply.id}`, role: 'user', content: text, created_at: at }, reply])
         setPending(null)
       } else if (active.current === id) {
-        void open(id) // the user left and came back while waiting
+        // The user left and came back while waiting. They may be sending or typing something new, so only the messages change.
+        const { messages } = await getConversation(id)
+        if (active.current === id) setMessages(messages)
       }
       refreshList()
     } catch (e) {

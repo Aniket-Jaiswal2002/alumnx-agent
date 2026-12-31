@@ -166,11 +166,11 @@ class LLM:
         for attempt in range(ATTEMPTS):
             if attempt:
                 await asyncio.sleep(self._retry_delay)
-            seconds = min(limit, deadline - time.monotonic())
-            if seconds <= 0:
-                return None, "timeout"
             if not await self._affordable(provider, model, estimate):
                 return None, "budget"
+            seconds = min(limit, deadline - time.monotonic())  # after the budget check, which may have to wait
+            if seconds <= 0:
+                return None, "timeout"
             slot = await self.quota.reserve(
                 model, estimate, stage=stage, provider=provider.name,
                 conversation_id=conversation_id, message_id=message_id,

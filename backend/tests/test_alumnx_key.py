@@ -243,3 +243,28 @@ async def test_the_dashboard_shows_the_budget_and_which_key_answered(app, client
     assert {s["provider"] for s in stages} == {"alumnx", "gemini"}
     app.state.budget = None
     assert (await client.get("/api/dashboard/budget")).json() is None
+
+
+SHORT = "Test Person, Pune. Java Developer at Sample Corp, 2021-2024. Skills: Java, Spring Boot. B.Tech CSE. Find me jobs"
+
+
+@pytest.mark.parametrize("text", [
+    SHORT, "Skills: Java, Kafka", "I am a backend developer in Pune", "I have 6 years of experience in Java", "I worked at Sample Bank as an analyst",
+    "Data Analyst, Sample Foods, 2019 - 2022", "my name is Test Person", "Here is my resume", "(408) 555-2019", "+1 415 555 2019", "040-2765 1998",
+    "98765 - 43210", "98765 \u2013 43210", "98765/43210",
+])
+def test_short_personal_messages_are_noticed(text):
+    assert looks_personal(text)
+
+
+def test_no_eval_question_is_taken_for_a_resume():
+    from app.evals import load_questions
+    assert [q["question"] for q in load_questions() if looks_personal(q["question"])] == []
+
+
+async def test_a_short_pasted_resume_keeps_the_whole_chat_off_the_alumnx_key(app, client, llm, pool, alumnx, own):
+    app.state.chat = chat(llm, pool)
+    chat_id = (await client.post("/api/conversations")).json()["id"]
+    for text in (SHORT, *["What does the placement plan cost?"] * 6):  # far past the 8 messages a model is shown
+        assert (await client.post(f"/api/conversations/{chat_id}/messages", json={"text": text})).status_code == 200
+    assert alumnx.seen == [] and len(own.seen) == 21

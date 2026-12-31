@@ -11,8 +11,9 @@ import pytest
 
 from app.chat import Chat, Classification, KBAnswer
 from app.jobs.portal import Job, JobsClient, JobsUnavailable, ToolNotAllowed, parse
-from app.jobs.rank import Jobs, Ranking, RankItem, keywords_for, years_asked
+from app.jobs.rank import Jobs, Ranking, RankItem, keywords_for, wrong_level, years_asked
 from app.jobs.resume import Profile
+from app.jobs.words import mentions
 from app.kb import load_sections
 from app.llm.base import ProviderError
 from app.llm.client import LLM
@@ -315,3 +316,32 @@ async def test_the_dashboard_explains_a_job_reply(app, client, make):
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
     assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "used_resume": True}
     assert m["private"] is True and [s["stage"] for s in m["steps"]] == ["resume_extract", "rerank"]
+
+
+@pytest.mark.parametrize("text, skill, found", [
+    ("Built with Node.js.", "Node.js", True), ("ASP.NET Core", ".NET", True), ("Python3 scripts", "Python", True), ("HTML5/CSS3", "CSS", True),
+    ("Large Language Models", "LLMs", True), ("Gen AI", "Generative AI", True), ("JS, HTML", "JavaScript", True), ("C++ and C#", "C++", True),
+    ("C#", "C", False), ("JavaScript", "Java", False), ("R&D work", "R", False), ("R, SQL", "R", True),
+])
+def test_skills_are_found_however_they_are_written(text, skill, found):
+    assert mentions(text, skill) is found
+
+
+async def test_a_skill_from_the_job_title_cannot_be_claimed(app, make):
+    sql = PROFILE.model_copy(update={"skills": ["SQL"], "roles": ["Analyst"]})
+    ml = {"title": "Machine Learning Engineer", "skills": ("Machine Learning", "SQL")}
+    reply = await recommend(app, make, [item(1, matched_skills=["SQL"], why="Your machine learning experience and SQL fit this role."),
+                                        item(2, 70, matched_skills=["SQL"], why="Your SQL work is used in this Machine Learning Engineer role.")], job(1, **ml), job(2, **ml), profile=sql)
+    assert reply.jobs[0]["why"] == "It uses your skills in SQL." and reply.jobs[1]["why"].startswith("Your SQL work")
+
+
+def test_months_are_not_years():
+    assert years_asked("6 months") == (0, 1)
+    assert not wrong_level(job(1, title="Lead Generation Executive", experience="Fresher"), 0)
+
+
+async def test_too_many_uploads_are_stopped_before_the_file_is_read(client, make, monkeypatch):
+    make(Board())
+    monkeypatch.setattr("app.api.MESSAGES_PER_WINDOW", 0)
+    _, r = await upload(client, b"MZ not a resume")
+    assert r.status_code == 429

@@ -9,7 +9,8 @@ from itsdangerous import BadSignature, URLSafeSerializer
 from pydantic import BaseModel
 
 from .chat import CONTEXT_MESSAGES, Reply
-from .jobs.resume import MAX_BYTES, TOO_BIG, ResumeError, extract_text
+from .jobs.reader import MAX_BYTES, TOO_BIG, ResumeError
+from .jobs.resume import read_file
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -21,7 +22,6 @@ MESSAGES_PER_WINDOW, WINDOW_MINUTES = 20, 10
 
 UPLOADED = "Uploaded a resume"  # shown in the chat. The file name is not kept, since it often holds a name
 
-_reading = asyncio.Semaphore(2)  # reading a file is slow work on a small server
 _locks: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
 
 
@@ -87,7 +87,8 @@ async def send_message(body: NewMessage, request: Request, conversation: Convers
         raise HTTPException(422, "Please keep messages under 2,000 characters.")
 
     async def answer(history: list[dict], question_id: UUID) -> Reply:
-        return await request.app.state.chat.reply(text, history, conversation, question_id)
+        private = await request.app.state.store.is_private(conversation)
+        return await request.app.state.chat.reply(text, history, conversation, question_id, private)
 
     return await _respond(request, conversation, browser, body.id or uuid4(), text, answer)
 
@@ -98,14 +99,17 @@ async def upload_resume(id: UUID, request: Request, conversation: Conversation, 
     jobs = request.app.state.jobs
     if jobs is None:
         raise HTTPException(503, "Job search isn't switched on yet.")
+    store = request.app.state.store
+    if await store.asked_in(id) == conversation and (saved := await store.reply_to(id)):
+        return saved
+    await _check_rate(store, browser)
     data = bytearray()
     async for part in request.stream():
         data += part
         if len(data) > MAX_BYTES:
             raise HTTPException(413, TOO_BIG)
     try:
-        async with _reading:
-            text = await asyncio.to_thread(extract_text, bytes(data))
+        text = await read_file(bytes(data))
     except ResumeError as e:
         raise HTTPException(422, str(e)) from None
     finally:
@@ -115,6 +119,11 @@ async def upload_resume(id: UUID, request: Request, conversation: Conversation, 
         return await jobs.upload(text, conversation, question_id)
 
     return await _respond(request, conversation, browser, id, UPLOADED, match)
+
+
+async def _check_rate(store, browser: UUID) -> None:
+    if await store.sent_since(browser, WINDOW_MINUTES) >= MESSAGES_PER_WINDOW:
+        raise HTTPException(429, "You've sent a lot of messages. Please wait a few minutes and try again.")
 
 
 async def _respond(request: Request, conversation: UUID, browser: UUID, question_id: UUID, text: str, make_reply) -> dict:
@@ -129,8 +138,7 @@ async def _respond(request: Request, conversation: UUID, browser: UUID, question
         if not asked_in:
             # One browser can send in several chats at once, so count and save under its own lock.
             async with _locks.setdefault(browser, asyncio.Lock()):
-                if await store.sent_since(browser, WINDOW_MINUTES) >= MESSAGES_PER_WINDOW:
-                    raise HTTPException(429, "You've sent a lot of messages. Please wait a few minutes and try again.")
+                await _check_rate(store, browser)
                 await store.add_question(conversation, question_id, text)
         history = await store.recent(conversation, CONTEXT_MESSAGES, before=question_id)
         try:
