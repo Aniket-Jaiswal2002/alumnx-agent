@@ -7,15 +7,16 @@ from pathlib import Path
 from ..llm.base import Out
 from ..privacy import redact
 from .reader import DAMAGED, REFUSED, ResumeError
-from .words import mentions
+from .words import KNOWN, mentions, plain
 
-MAX_CHARS = 15_000
+MAX_CHARS, MAX_SKILLS = 15_000, 40
+BOARD_SKILLS = 15  # the board matches on the whole text, so a long list only blurs its search
 READ_SECONDS = 20
 READER = Path(__file__).with_name("reader.py")
 
 EXTRACT_PROMPT = """You read a resume and list the facts needed to find matching jobs.
 
-- skills: up to 15 tools, languages and methods the resume really mentions, strongest and most recent first. Short names such as "Python" or "Spring Boot".
+- skills: up to 40 tools, languages, frameworks and methods the resume really mentions, anywhere in it, including inside projects. Strongest and most recent first. Short names such as "Python" or "Spring Boot".
 - years_experience: years of paid full-time work, added up from the dates. Internships and studies don't count. Use 0 for a student or fresher.
 - roles: up to 3 job titles that fit this person, best first, such as "AI Engineer".
 - qualifications: degrees and certificates, up to 4, without the name of the college.
@@ -33,9 +34,9 @@ class Profile(Out):
     qualifications: list[str]
     summary: str
 
-    def as_text(self) -> str:
+    def as_text(self, skills: int = MAX_SKILLS) -> str:
         return (
-            f"{', '.join(self.roles)}. {self.years_experience:g} years of experience.\nSkills: {', '.join(self.skills)}\n"
+            f"{', '.join(self.roles)}. {self.years_experience:g} years of experience.\nSkills: {', '.join(self.skills[:skills])}\n"
             f"Qualifications: {', '.join(self.qualifications)}\n{self.summary}"
         )
 
@@ -72,8 +73,11 @@ async def extract_profile(llm, text: str, **call) -> Profile:
     messages = [{"role": "system", "content": EXTRACT_PROMPT}, {"role": "user", "content": redact(text[:MAX_CHARS + 200])[:MAX_CHARS]}]
     found = await llm.complete("resume_extract", messages, Profile, **call)
     short = lambda items, n: [redact(i).strip()[:60] for i in items if i.strip()][:n]  # noqa: E731
+    skills = short([s for s in found.skills if mentions(text, s)], MAX_SKILLS)  # nothing the resume doesn't say
+    if skills or found.roles:  # not for a file that isn't a resume
+        skills += [s for s in KNOWN if mentions(text, s) and not any(mentions(have, s) for have in skills)]
     return Profile(
-        skills=short([s for s in found.skills if mentions(text, s)], 15),  # nothing the resume doesn't say
+        skills=skills,
         years_experience=min(max(found.years_experience, 0), 50),
         roles=short(found.roles, 3), qualifications=short(found.qualifications, 4), summary=redact(found.summary)[:300],
     )

@@ -83,6 +83,13 @@ class Store:
     async def profile(self, conversation_id: UUID) -> dict | None:
         return await self._pool.fetchval("select profile from resume_profiles where conversation_id = $1", conversation_id)
 
+    async def last_ask(self, conversation_id: UUID) -> dict | None:
+        """What the last job search in this chat looked for, so "only in Pune" can narrow it."""
+        return await self._pool.fetchval(
+            "select meta -> 'trace' -> 'jobs' -> 'ask' from messages where conversation_id = $1 and role = 'assistant' and kind = 'jobs' "
+            "order by created_at desc limit 1", conversation_id,
+        )
+
     async def sent_since(self, browser_id: UUID, minutes: int) -> int:
         return await self._pool.fetchval(
             "select count(*) from messages m join conversations c on c.id = m.conversation_id "

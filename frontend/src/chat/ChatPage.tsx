@@ -4,7 +4,7 @@ import {
   type ConversationSummary, type Message,
 } from '../api'
 import Composer from './Composer'
-import ConversationList from './ConversationList'
+import ConversationList, { DashboardLink } from './ConversationList'
 import MessageList from './MessageList'
 
 export type Pending = { id: string; text: string; at: string; error: string | null; file?: File }
@@ -106,7 +106,9 @@ export default function ChatPage() {
 
   return (
     <div className={showList ? 'app list-open' : 'app'}>
-      <ConversationList conversations={conversations} activeId={activeId} onOpen={open} onNew={() => show(null)} />
+      <ConversationList conversations={conversations} activeId={activeId} onOpen={open} onNew={() => show(null)}
+        starters={empty && !showList ? [] : STARTERS} // the open chat already offers them
+        onAsk={(q) => { show(null); void send(q) }} />
       <main className="chat">
         <header className="chat-header">
           <button className="icon back" aria-label="Show chats" onClick={() => setShowList(true)}>
@@ -117,6 +119,7 @@ export default function ChatPage() {
             <h1>Alumnx Assistant</h1>
             <p>{waiting ? 'typing…' : 'online'}</p>
           </div>
+          <DashboardLink />
         </header>
         <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id, pending.file)} onAskAgain={(text) => send(text)}>
           {empty && (

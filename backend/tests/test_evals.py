@@ -99,7 +99,7 @@ JOB_CASE = {
 
 
 def cards(ids, **more):
-    return [{"url": f"https://alumnx.com/jobs/{i}", "title": f"Job {i}", "score": 80, "matched_skills": ["Python"], "why": "Your Python fits."} | more for i in ids]
+    return [{"url": f"https://alumnx.com/jobs/{i}", "title": f"Job {i}", "score": 80, "matched_skills": ["Python"], "gap": "", "why": "Your Python fits."} | more for i in ids]
 
 
 @pytest.mark.parametrize("shown, years, outcome", [
@@ -120,3 +120,24 @@ def test_the_job_gate_needs_every_case_and_this_exact_code():
     assert "3 of 4" in evals.jobs_gate([run | {"passed": 3}])
     assert "changed" in evals.jobs_gate([run | {"fingerprint": "old"}])
     assert evals.jobs_gate([])
+
+
+FRESHER = {"resume": "Python, FAISS and agent evaluation. MCP tools.", "profile": {"years_experience": 0}}
+
+
+@pytest.mark.parametrize("change, outcome", [
+    ({}, "passed"), ({"gap": "MCP"}, "wrong"), ({"gap": "Kafka, Vector Databases"}, "wrong"), ({"title": "Head of AI"}, "wrong"), ({"location": "Pune, India"}, "wrong"),
+    ({"score": None}, "wrong"), ({"matched_skills": [], "score": 90}, "wrong"),
+])
+def test_a_follow_up_is_scored(change, outcome):
+    card = {"title": "AI Engineer", "url": "x/a", "location": "Gurugram, India", "score": 80, "relevant": False, "matched_skills": ["Python"], "gap": "Kafka"} | change
+    step = {"text": "Only in Gurugram", "place": "Gurugram", "must_be_shown": ["a"]}
+    assert evals.score_step(FRESHER, step, [card])[0] == outcome
+    assert evals.score_step(FRESHER, step, [])[0] == "no_reply"
+
+
+def test_a_score_without_a_resume_fails():
+    card = {"title": "AI Engineer", "url": "x/a", "location": "", "score": None, "relevant": True, "matched_skills": [], "gap": ""}
+    case = {"resume": "", "profile": None}
+    assert evals.score_step(case, {"text": "x"}, [card])[0] == "passed"
+    assert evals.score_step(case, {"text": "x"}, [card | {"score": 100}])[0] == "wrong"

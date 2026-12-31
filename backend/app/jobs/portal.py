@@ -10,7 +10,7 @@ BY_RESUME, BY_KEYWORD = "search_jobs_by_resume", "search_jobs_by_keyword"
 ALLOWED = frozenset({BY_RESUME, BY_KEYWORD})
 SEARCH_SECONDS = 15
 TRIES = 2
-RESUME_JOBS, KEYWORD_JOBS = 15, 10
+RESUME_JOBS, KEYWORD_JOBS, WIDE = 15, 10, 50  # wide: a place or work mode will filter most of them out
 URL = re.compile(r"https://(?:www\.)?alumnx\.com/jobs/([\w-]+)")
 
 log = logging.getLogger(__name__)
@@ -92,13 +92,13 @@ class JobsClient:
             raise JobsUnavailable
         return parse("\n".join(c.text for c in result.content if c.type == "text"))
 
-    async def search(self, resume: str, keywords: list[str]) -> list[Job]:
+    async def search(self, resume: str, keywords: list[str], wide: bool = False) -> list[Job]:
         """All searches over one connection, best matches first. The board refuses many connections at once."""
         try:
             async with asyncio.timeout(self._seconds):
                 for attempt in range(TRIES):
                     try:
-                        return await self._search(resume, keywords)
+                        return await self._search(resume, keywords, wide)
                     except (Exception, BaseExceptionGroup) as e:
                         log.warning("Job search failed: %s", ", ".join(_causes(e)))  # the message may hold the link
                     if attempt + 1 < TRIES:
@@ -107,11 +107,11 @@ class JobsClient:
             log.warning("Job search took over %s s", self._seconds)
         raise JobsUnavailable
 
-    async def _search(self, resume: str, keywords: list[str]) -> list[Job]:
+    async def _search(self, resume: str, keywords: list[str], wide: bool) -> list[Job]:
         async with self._connect(self._url) as session:
             found = await asyncio.gather(
-                self._call(session, BY_RESUME, {"resumeText": resume, "topN": RESUME_JOBS}),
-                *(self._call(session, BY_KEYWORD, {"keyword": k, "topN": KEYWORD_JOBS}) for k in keywords),
+                self._call(session, BY_RESUME, {"resumeText": resume, "topN": WIDE if wide else RESUME_JOBS}),
+                *(self._call(session, BY_KEYWORD, {"keyword": k, "topN": WIDE if wide else KEYWORD_JOBS}) for k in keywords),
                 return_exceptions=True,
             )
         worked = [f for f in found if not isinstance(f, BaseException)]

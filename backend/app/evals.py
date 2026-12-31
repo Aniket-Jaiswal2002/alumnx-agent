@@ -11,7 +11,8 @@ from uuid import UUID
 import asyncpg
 
 from .chat import Reply
-from .jobs.words import false_claims, mentions
+from .jobs.rank import TITLES
+from .jobs.words import false_claims, has_skill, mentions
 from .kb import KB_PATH, contains
 from .retrieval import EMBEDDINGS, Chunk
 
@@ -108,9 +109,13 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
         return "no_reply", "The jobs were not ranked"
     skills = {s for j in case["jobs"] for s in j["skills"]}
     for c in cards:
+        if wrong := gap_in_resume(case, c):
+            return "wrong", wrong
+        if c["score"] > 50 and not c["matched_skills"]:
+            return "wrong", f'"{c["title"]}" scores {c["score"]} with no skill in common'
         if false := false_claims(c["why"], c["title"], skills, case["resume"]):
             return "unsupported", f'The reason for "{c["title"]}" claims {false[0]}, which is not in the resume'
-        if false := [s for s in c["matched_skills"] if not mentions(case["resume"], s)]:
+        if false := [s for s in c["matched_skills"] if not mentions(case["resume"], s) and not has_skill(", ".join(profile.get("roles", [])), s)]:
             return "unsupported", f'"{c["title"]}" lists {false[0]} as matched, which is not in the resume'
     if false := [s for s in profile["skills"] if not mentions(case["resume"], s)]:
         return "unsupported", f"The profile lists {false[0]}, which is not in the resume"
@@ -120,6 +125,33 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
         return "wrong", f'"{title[missing[0]]}" is not in the top 3'
     if bad := [i for i in case["must_not_be_shown"] if i in shown]:
         return "wrong", f'"{title[bad[0]]}" should not be shown'
+    return "passed", ""
+
+
+def gap_in_resume(case: dict, card: dict) -> str:
+    known = [s for s in card["gap"].split(", ") if s and has_skill(case["resume"], s)]
+    return f'"{card["title"]}" calls {known[0]} a gap, but the resume has it' if known else ""
+
+
+def score_step(case: dict, step: dict, cards: list[dict]) -> tuple[Outcome, str]:
+    """A message typed after the upload, or without one."""
+    said, shown = f'"{step["text"]}"', [c["url"].rsplit("/", 1)[-1] for c in cards]
+    if not cards:
+        return "no_reply", f"{said} found nothing"
+    if not case["resume"]:
+        bad = next((c for c in cards if c["score"] is not None or not c["relevant"] or c["matched_skills"] or c["gap"]), None)
+        return ("wrong", f'{said} scored "{bad["title"]}" without a resume') if bad else ("passed", "")
+    for c in cards:
+        if c["score"] is None or (c["score"] > 50 and not c["matched_skills"]):
+            return "wrong", f'{said} gave "{c["title"]}" the score {c["score"]} with no skill in common'
+        if wrong := gap_in_resume(case, c):
+            return "wrong", f"{said}: {wrong}"
+        if case["profile"]["years_experience"] < 2 and any(words.search(c["title"]) for _, words in TITLES):
+            return "wrong", f'{said} showed "{c["title"]}" to someone early in their career'
+        if "place" in step and not re.search(step["place"], c["location"], re.I):
+            return "wrong", f'{said} showed a job in {c["location"]}'
+    if missing := [i for i in step.get("must_be_shown", []) if i not in shown]:
+        return "wrong", f"{said} did not show {missing[0]}"
     return "passed", ""
 
 

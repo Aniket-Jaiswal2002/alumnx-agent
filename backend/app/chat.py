@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
+from .jobs.request import names_work
 from .kb import Section, closest_excerpt, holds_quote, judge_citation, kb_prompt
 from .llm.base import LLMUnavailable, Out
 from .llm.client import LLM
@@ -95,6 +96,7 @@ ANSWER_RULES = """You are the chat assistant of Alumnx AI Labs. Answer the last 
 - You may see only the parts of the knowledge base that best match the question, best first. Each starts with its section ID and where it belongs.
 - If the text below does not contain the answer, set answerable to false and leave the other fields empty. Never guess and never use outside knowledge.
 - If the knowledge base does not mention something, that does not mean the answer is no. Never say Alumnx lacks or does not offer something unless the knowledge base says so. This includes discounts, offices, batches and payment options: a list of what exists never proves that nothing else does.
+- If the user asks about something the text doesn't mention, but the text states a close fact of the same kind, set answerable to true: say what the knowledge base does list, then that it doesn't mention the thing they asked about. Quote the close fact. Example: "The knowledge base lists only our 9 AM batch and doesn't mention an evening one."
 - If it answers only part of the question, or only something close to it, give that part and say plainly which part is not covered. Name the thing the user asked about, and say the knowledge base does not mention it: giving only the related facts reads as a no.
 - Reply in the language the user wrote in, in 2 to 5 short, friendly sentences. Plain text only. Use lines starting with "- " for lists.
 - Give prices, dates and times exactly as written, with IST for times.
@@ -129,17 +131,6 @@ def unproven_no(answer: str, quote: str) -> bool:
     return bool(SAYS_NO.search(answer.replace("’", "'")) and not NEGATIVE.search(quote.replace("’", "'")))
 
 
-PLAIN_REQUEST = re.compile(
-    r"\b(a|an|and|any|are|can|find|fit|fits|for|from|get|give|i|in|job|jobs|like|list|looking|match|matching|matches|me|more|my|near|now|of|on|only|ones|openings?"
-    r"|please|profile|remote|hybrid|office|resume|cv|search|show|skills|some|suggest|suit|that|the|to|vacanc(y|ies)|want|with|you)\b", re.I,
-)
-
-
-def names_work(text: str) -> bool:
-    """Whether a job request says what to look for, or is only "jobs for me"."""
-    return bool(re.search(r"\w", PLAIN_REQUEST.sub(" ", text)))
-
-
 def route_by_keywords(text: str) -> Classification:
     """Used only when no model can classify the message."""
     if GREETING.fullmatch(text.strip()):
@@ -147,6 +138,16 @@ def route_by_keywords(text: str) -> Classification:
     if JOB_SEARCH.search(text):
         return Classification(route="jobs", category="jobs", search_query=text[:100], use_resume=not names_work(text))
     return Classification(route="kb", category="other", search_query="", use_resume=False)
+
+
+CONTACT = "For anything it doesn't cover, ask the Alumnx team at support@alumnx.com or on WhatsApp at +91 99490 14298."
+NOT_COVERED = re.compile(r"\b(doesn't|does not|don't|do not|isn't|is not|not) (currently |specifically |explicitly )?(mention|mentioned|cover|covered|list|listed|specify|specified|say|state)\b", re.I)
+
+
+def with_contact(answer: str) -> str:
+    """An answer that admits a gap ends with who can fill it."""
+    gap = NOT_COVERED.search(answer.replace("’", "'"))
+    return f"{answer}\n\n{CONTACT}" if gap and "support@alumnx.com" not in answer else answer
 
 
 def chunks_prompt(chunks: list[Chunk]) -> str:
@@ -242,7 +243,7 @@ class Chat:
         if result != "passed":
             return Reply(kind="refusal", content=REFUSAL, trace=trace)
         sources = [self._source(i, found.quote if holds_quote(shown[i], found.quote) else "") for i in cited]
-        return Reply(kind="answer", content=answer, sources=sources, trace=trace)
+        return Reply(kind="answer", content=with_contact(answer), sources=sources, trace=trace)
 
     def _closest(self, text: str, recent: list[dict]) -> Reply:
         found = closest_excerpt(self._sections, text)

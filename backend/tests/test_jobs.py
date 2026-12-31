@@ -12,6 +12,7 @@ import pytest
 from app.chat import Chat, Classification, KBAnswer
 from app.jobs.portal import Job, JobsClient, JobsUnavailable, ToolNotAllowed, parse
 from app.jobs.rank import Jobs, Ranking, RankItem, keywords_for, wrong_level, years_asked
+from app.jobs.request import Ask
 from app.jobs.resume import Profile
 from app.jobs.words import mentions
 from app.kb import load_sections
@@ -37,7 +38,7 @@ def job(n, **more):
 
 
 def item(n, score=80, **more):
-    return RankItem(**({"job_id": f"j{n}", "score": score, "matched_skills": ["Python"], "gap": "", "why": "Your Python work fits."} | more))
+    return RankItem(**({"job_id": f"j{n}", "score": score, "fits_request": True, "matched_skills": ["Python"], "missing_skills": [], "why": "Your Python work fits."} | more))
 
 
 class Board:
@@ -46,7 +47,7 @@ class Board:
     def __init__(self, *jobs, error=None):
         self.jobs, self.error, self.asked = list(jobs), error, []
 
-    async def search(self, resume, keywords):
+    async def search(self, resume, keywords, wide=False):
         self.asked.append((resume, keywords))
         if self.error:
             raise self.error
@@ -164,7 +165,7 @@ async def test_an_upload_gives_ranked_jobs_and_keeps_only_the_profile(client, po
     chat_id, r = await upload(client)
     reply = r.json()
     assert reply["kind"] == "jobs" and [j["title"] for j in reply["jobs"]] == [f"AI Engineer {n}" for n in (6, 5, 4, 3, 2)]
-    assert reply["jobs"][0]["matched_skills"] == ["Python"] and reply["jobs"][0]["url"] == "https://alumnx.com/jobs/j6"
+    assert reply["jobs"][0]["matched_skills"] == ["Python", "RAG"] and reply["jobs"][0]["url"] == "https://alumnx.com/jobs/j6"
     sent = json.dumps([c["messages"] for c in provider.calls]) + json.dumps(board.asked)
     assert "FastAPI" in sent and "example.com" not in sent and "98765" not in sent and "linkedin" not in sent
     assert "TESTPERSON" not in json.dumps(board.asked)
@@ -207,34 +208,35 @@ async def test_a_file_that_is_not_a_resume_is_not_ranked(client, pool, make):
 
 async def recommend(app, make, items, *jobs, profile=PROFILE):
     make(Board(*jobs), Ranking(items=items))
-    return await app.state.jobs.recommend(profile, "AI Engineer")
+    return await app.state.jobs.recommend(profile, Ask())
 
 
 async def test_the_model_cannot_invent_jobs_titles_or_skills(app, make):
     reply = await recommend(app, make, [item(9), item(1, matched_skills=["Python", "Kafka", "Rust"]), item(1)], job(1))
     [card] = reply.jobs
-    assert card["title"] == "AI Engineer 1" and card["matched_skills"] == ["Python"]  # Kafka is not in the resume, Rust in neither
+    assert card["title"] == "AI Engineer 1" and card["matched_skills"] == ["Python", "RAG"]  # Kafka is not in the resume, Rust in neither
 
 
 async def test_an_empty_gap_stays_empty_and_reasons_read_well(app, make):
     asks = ("Python", "RAG", "Docker", "Kafka")
     reply = await recommend(app, make, [
-        item(1, gap="None listed", matched_skills=["Python", "RAG", "Docker"], why="Your Kafka fits."), item(2, gap="Job requirements are not listed"), item(3, gap="No Kafka experience"),
+        item(1, missing_skills=["None listed"], matched_skills=["Python", "RAG", "Docker"], why="Your Kafka fits."), item(2), item(3, missing_skills=["Kafka"]),
     ], *(job(n, skills=asks) for n in (1, 2, 3)))
-    assert [j["gap"] for j in reply.jobs] == ["", "", "No Kafka experience"]
+    assert [j["gap"] for j in reply.jobs] == ["", "", "Kafka"]
     assert reply.jobs[0]["why"] == "It uses your skills in Python, RAG and Docker."
 
 
 async def test_the_models_own_summary_is_not_evidence(app, make):
     profile = PROFILE.model_copy(update={"summary": "Did Kafka work."})
     reply = await recommend(app, make, [item(1, matched_skills=["Kafka", "Python"], why="Your Kafka work fits.")], job(1), profile=profile)
-    assert reply.jobs[0]["matched_skills"] == ["Python"] and "Kafka" not in reply.jobs[0]["why"]
+    assert reply.jobs[0]["matched_skills"] == ["Python", "RAG"] and "Kafka" not in reply.jobs[0]["why"]
 
 
 async def test_a_skill_the_resume_does_not_mention_is_not_saved(client, pool, make):
     make(Board(job(1)), PROFILE.model_copy(update={"skills": ["Python", "Rust"]}), Ranking(items=[item(1)]))
     await upload(client)
-    assert (await pool.fetchval("select profile from resume_profiles"))["skills"] == ["Python"]
+    saved = (await pool.fetchval("select profile from resume_profiles"))["skills"]
+    assert saved[0] == "Python" and "Rust" not in saved
 
 
 async def test_skills_are_spelled_as_in_the_resume(app, make):
@@ -250,7 +252,7 @@ async def test_a_reason_that_claims_a_missing_skill_is_replaced(app, make):
 async def test_checked_skills_decide_between_close_scores(app, make):
     """The model's own scores change a little from run to run. How many of the listed skills the person has does not."""
     reply = await recommend(app, make, [item(1, 80), item(2, 75), item(3, 78)], job(1, skills=("Go", "Kafka", "Python", "Java")), job(2, skills=("Python", "RAG")), job(3, skills=()))
-    assert [j["title"] for j in reply.jobs] == ["AI Engineer 2", "AI Engineer 3", "AI Engineer 1"]
+    assert [j["title"] for j in reply.jobs] == ["AI Engineer 2", "AI Engineer 1", "AI Engineer 3"]  # 3 lists no skills, so nothing shows a match
 
 
 async def test_weak_matches_and_wrong_levels_are_dropped(app, make):
@@ -274,7 +276,7 @@ async def test_no_strong_match_is_said_plainly(app, make):
 
 async def test_if_only_ranking_fails_the_boards_order_is_shown(app, make):
     make(Board(*(job(n) for n in range(1, 8))), ProviderError("down", retry=False))
-    reply = await app.state.jobs.recommend(PROFILE, "")
+    reply = await app.state.jobs.recommend(PROFILE, Ask())
     assert [j["title"] for j in reply.jobs] == [f"AI Engineer {n}" for n in range(1, 6)]
     assert reply.jobs[0]["score"] is None and "job board's own order" in reply.content
 
@@ -290,7 +292,7 @@ async def test_when_the_board_is_down_chat_still_works(client, make):
 
 
 async def test_a_follow_up_uses_the_saved_profile(client, make):
-    board = Board(job(1))
+    board = Board(job(1, mode="remote"))
     provider = make(board, PROFILE, Ranking(items=[item(1)]), JOBS_ROUTE.model_copy(update={"search_query": "remote"}), Ranking(items=[item(1)]))
     chat_id, _ = await upload(client)
     r = await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "remote ones only?"})
@@ -300,11 +302,11 @@ async def test_a_follow_up_uses_the_saved_profile(client, make):
 
 
 async def test_a_typed_search_needs_no_resume(client, make):
-    board = Board(job(1))
+    board = Board(job(1, location="Hyderabad, India"))
     make(board, JOBS_ROUTE.model_copy(update={"search_query": "React jobs in Hyderabad", "use_resume": False}), Ranking(items=[item(1, matched_skills=["Python"])]))
     chat_id = (await client.post("/api/conversations")).json()["id"]
     r = (await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "React jobs in Hyderabad"})).json()
-    assert r["jobs"][0]["matched_skills"] == [] and board.asked[0][1] == ["React jobs in Hyderabad", "React", "Hyderabad"]
+    assert r["jobs"][0]["matched_skills"] == [] and board.asked[0] == ("React Hyderabad", ["React", "Hyderabad"])
     assert keywords_for(None, "AI Engineer in Hyderabad") == ["AI Engineer in Hyderabad", "AI", "Hyderabad"]
 
 
@@ -314,7 +316,7 @@ async def test_the_dashboard_explains_a_job_reply(app, client, make):
     chat_id, _ = await upload(client)
     await client.post("/api/dashboard/login", json={"passcode": "open"})
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
-    assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "used_resume": True}
+    assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "used_resume": True, "ask": {"topic": "", "places": [], "mode": ""}}
     assert [s["stage"] for s in m["steps"]] == ["resume_extract", "rerank"]
 
 
@@ -355,19 +357,18 @@ def test_jobs_that_need_clearly_more_experience_are_hidden(years, experience, hi
 
 
 async def test_a_typed_search_after_a_resume_follows_the_words(client, make):
-    react = job(1, title="Frontend Engineer", skills=("React",), experience="5-8 yrs")
+    react = job(1, title="Frontend Engineer", skills=("React",))
     board = Board(react)
     provider = make(
-        board, PROFILE, JOBS_ROUTE.model_copy(update={"search_query": "React", "use_resume": False}),
-        Ranking(items=[item(1, matched_skills=["Python"], why="Your Python work fits this React role.")]),
+        board, PROFILE, Ranking(items=[item(1, fits_request=True)]), JOBS_ROUTE.model_copy(update={"search_query": "React", "use_resume": False}),
+        Ranking(items=[item(1, 90, matched_skills=["Python"], why="Your Python work fits this React role.")]),
     )
     chat_id, _ = await upload(client)
     r = (await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "Find React jobs"})).json()
     assert board.asked[1] == ("React", ["React"])
-    sent = provider.calls[-1]["messages"][-1]["content"]
-    assert "RESUME\nnone" in sent and "FastAPI" not in sent
+    assert "FastAPI" in provider.calls[-1]["messages"][-1]["content"]
     [card] = r["jobs"]
-    assert (card["title"], card["matched_skills"], card["why"]) == ("Frontend Engineer", [], "The listing mentions React.")
+    assert (card["title"], card["score"], card["matched_skills"], card["why"]) == ("Frontend Engineer", 50, [], "The listing mentions React.")
 
 
 async def test_contact_details_typed_into_a_search_do_not_reach_the_board(client, make):
@@ -382,9 +383,9 @@ async def test_a_typed_search_never_claims_a_match_the_listing_does_not_show(app
     hr = job(1, title="HR Partner", skills=("Hiring",), location="Mumbai, India")
     unlisted = job(2, title="Software Engineer", skills=())
     make(Board(hr, unlisted, job(3, skills=("React.js",))), Ranking(items=[
-        item(1, 45, why="Your work fits.", gap="no React mentioned"), item(2, 60, why="Your work fits."), item(3, 90, why="Your work fits."),
+        item(1, 45, why="Your work fits."), item(2, 60, why="Your work fits."), item(3, 90, why="Your work fits."),
     ]))
-    reply = await app.state.jobs.recommend(None, "React remote")
+    reply = await app.state.jobs.recommend(None, Ask("React"))
     assert [(j["title"], j["why"]) for j in reply.jobs] == [
-        ("AI Engineer 3", "The listing mentions React."), ("Software Engineer", "The listing doesn't mention React or remote, so check its details."),
+        ("AI Engineer 3", "The listing mentions React."), ("Software Engineer", "The listing doesn't mention React, so check its details."),
     ]

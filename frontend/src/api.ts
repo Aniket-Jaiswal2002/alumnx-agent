@@ -2,6 +2,7 @@
 export type Source = { id: string; title: string; quote?: string }
 export type Job = {
   title: string; company: string; location: string; mode: string; experience: string; url: string
+  relevant?: boolean // picked for the words typed, with no resume to score against
   score: number | null; matched_skills: string[]; gap: string; why: string
 }
 export type Usage = { tokens: number; cost_usd: number }

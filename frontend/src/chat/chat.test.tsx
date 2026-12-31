@@ -281,3 +281,58 @@ test('a job without a gap or a score shows neither', async () => {
   expect(card).not.toHaveTextContent('Gap')
   expect(card).not.toHaveTextContent('match')
 })
+
+const FOUND = { title: 'AI Engineer', company: 'Acme', location: 'Pune, India', mode: '', experience: '', url: 'https://alumnx.com/jobs/j1', score: null, matched_skills: [], gap: '', why: 'It asks for Python.' }
+const chats = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i + 1}`, title: `Chat ${i + 1}`, updated_at: '2026-12-31T10:00:00Z' }))
+const saved = (id: string, reply: object) => () => json({ id, title: id, usage: ANSWER.usage, messages: [{ id: 'q', role: 'user', content: 'Hi', created_at: '2026-12-31T09:59:00Z' }, { ...ANSWER, ...reply }] })
+const row = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Chats' })).findByRole('button', { name })
+
+test('each chat shows its last message, and a briefcase if it found jobs', async () => {
+  routes['GET /api/conversations'] = () => json(chats(2))
+  routes['GET /api/conversations/c1'] = saved('c1', { content: 'It costs\n₹20,060.' })
+  routes['GET /api/conversations/c2'] = saved('c2', { kind: 'jobs', content: 'Here is the job that fits best:', jobs: [FOUND] })
+  render(<ChatPage />)
+  expect(within(await row(/It costs ₹20,060\./)).queryByRole('img', { name: 'Has job results' })).not.toBeInTheDocument()
+  expect(within(await row(/Here is the job that fits best/)).getByRole('img', { name: 'Has job results' })).toBeInTheDocument()
+})
+
+test('a chat whose last message cannot be read still shows its title', async () => {
+  routes['GET /api/conversations'] = () => json(chats(1))
+  render(<ChatPage />)
+  expect(await row(/Chat 1/)).toBeEnabled()
+})
+
+test('chats can be searched by title or last message', async () => {
+  routes['GET /api/conversations'] = () => json(chats(6))
+  for (let i = 1; i <= 6; i++) routes[`GET /api/conversations/c${i}`] = saved(`c${i}`, { content: i === 4 ? 'Demo day is in February.' : 'Hello.' })
+  render(<ChatPage />)
+  await row(/Demo day/)
+  const box = screen.getByRole('searchbox', { name: 'Search chats' })
+  await userEvent.type(box, 'demo DAY')
+  expect(within(screen.getByRole('navigation', { name: 'Chats' })).getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.type(box, 'xyz')
+  expect(screen.getByText(/No chats match/)).toBeInTheDocument()
+})
+
+test('an empty chat list offers the starter questions', async () => {
+  render(<ChatPage />)
+  await userEvent.click(screen.getByRole('button', { name: 'Show chats' }))
+  const list = within(screen.getByRole('navigation', { name: 'Chats' }))
+  await userEvent.click(list.getByRole('button', { name: 'Who teaches the programs?' }))
+  expect(await screen.findByText(ANSWER.content)).toBeInTheDocument()
+})
+
+test('the dashboard opens from an icon in the header', () => {
+  render(<ChatPage />)
+  const link = within(screen.getByRole('main')).getByRole('link', { name: 'Dashboard' })
+  expect(link).toHaveAttribute('href', '/dashboard')
+  expect(link).toHaveTextContent('')
+})
+
+test('a job picked without a resume says Relevant and shows no score', async () => {
+  routes['POST /api/conversations/c1/messages'] = () => json({ ...ANSWER, kind: 'jobs', sources: [], jobs: [{ ...FOUND, relevant: true }] })
+  render(<ChatPage />)
+  await send('Find AI jobs')
+  expect(await screen.findByText('Relevant')).toBeInTheDocument()
+  expect(screen.queryByText(/% match/)).not.toBeInTheDocument()
+})
