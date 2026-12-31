@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, type ReactNode } from 'react'
 import type { Message, Reply } from '../api'
 import { UPLOADED, type Pending } from './ChatPage'
 import FeedbackBar from './FeedbackBar'
 import JobCard from './JobCard'
+import Sources from './Sources'
 
 const LINK = /(https?:\/\/[^\s)]+[^\s).,]|[\w.+-]+@[\w-]+\.[\w.]*\w)/g
 
@@ -18,15 +19,36 @@ const Time = ({ at }: { at: string }) => (
   <time dateTime={at}>{new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
 )
 
+/** One tick once it is on its way, two when it has been answered. */
+const Ticks = ({ answered }: { answered: boolean }) => (
+  <svg className={answered ? 'ticks answered' : 'ticks'} viewBox="0 0 20 12" role="img" aria-label={answered ? 'Answered' : 'Sent'}>
+    <path d={answered ? 'M1 6.500l3.500 3.500L12 2M8.500 9.500l.5.500L16.500 2' : 'M4 6.500l3.500 3.500L15 2'} />
+  </svg>
+)
+
+function day(iso: string) {
+  const date = new Date(iso)
+  const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5)
+  return daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : date.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+function Asked({ text, at, answered }: { text: string; at: string; answered: boolean | null }) {
+  return (
+    <article className={text === UPLOADED ? 'bubble out file' : 'bubble out'}>
+      {text === UPLOADED && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" /></svg>}
+      <p>{text}</p>
+      <footer><Time at={at} />{answered !== null && <Ticks answered={answered} />}</footer>
+    </article>
+  )
+}
+
 function ReplyBubble({ reply }: { reply: Reply }) {
-  const { sources, usage } = reply
+  const { usage } = reply
   return (
     <article className="bubble in">
       <p>{withLinks(reply.content)}</p>
       {reply.jobs.length > 0 && <ul className="jobs" aria-label="Jobs">{reply.jobs.map((j) => <JobCard key={j.url} job={j} />)}</ul>}
-      {sources.length > 0 && (
-        <p className="source">{sources.length > 1 ? 'Sources' : 'Source'}: {sources.map((s) => s.title).join(', ')}</p>
-      )}
+      <Sources sources={reply.sources} />
       <footer>
         {usage.tokens > 0 && (
           <span>{`${usage.tokens.toLocaleString('en-IN')} tokens · est. $${usage.cost_usd.toFixed(4)}`}</span>
@@ -56,20 +78,15 @@ export default function MessageList({ messages, pending, onRetry, onAskAgain, ch
   return (
     <div className="messages" role="log" aria-label="Messages" tabIndex={0}>
       {children}
-      {messages.map((m) =>
-        m.role === 'assistant' ? <ReplyBubble key={m.id} reply={m} /> : (
-          <article key={m.id} className="bubble out">
-            <p>{m.content}</p>
-            <footer><Time at={m.created_at} /></footer>
-          </article>
-        ),
-      )}
+      {messages.map((m, i) => (
+        <Fragment key={m.id}>
+          {day(m.created_at) !== (i > 0 && day(messages[i - 1].created_at)) && <p className="day">{day(m.created_at)}</p>}
+          {m.role === 'assistant' ? <ReplyBubble reply={m} /> : <Asked text={m.content} at={m.created_at} answered={messages[i + 1]?.role === 'assistant'} />}
+        </Fragment>
+      ))}
       {askAgain && <button className="again" onClick={() => onAskAgain(question.content)}>Ask again</button>}
       {pending && (
-        <article className="bubble out">
-          <p>{pending.text}</p>
-          <footer><Time at={pending.at} /></footer>
-        </article>
+        <Asked text={pending.text} at={pending.at} answered={pending.error ? null : false} />
       )}
       {pending?.error && (
         <div className="failed" role="alert">
@@ -78,7 +95,7 @@ export default function MessageList({ messages, pending, onRetry, onAskAgain, ch
         </div>
       )}
       {pending && !pending.error && (
-        <div className="bubble in dots" aria-hidden="true"><i /><i /><i /></div>
+        <div className="bubble in dots" aria-hidden="true"><i /><i /><i />{pending.file && <span>Reading your resume</span>}</div>
       )}
       <div ref={end} />
     </div>

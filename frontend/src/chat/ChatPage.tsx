@@ -22,6 +22,7 @@ export default function ChatPage() {
   const [pending, setPending] = useState<Pending | null>(null)
   const [notice, setNotice] = useState('')
   const [showList, setShowList] = useState(false)
+  const [chosen, setChosen] = useState<File | null>(null) // a resume waiting for Send
   // Changes whenever another chat is opened, so late replies can tell they are no longer on screen.
   const view = useRef(0)
   const active = useRef<string | null>(null)
@@ -39,6 +40,7 @@ export default function ChatPage() {
     setMessages([])
     setPending(null)
     setNotice('')
+    setChosen(null)
     setShowList(false)
     return view.current
   }
@@ -87,10 +89,16 @@ export default function ChatPage() {
     }
   }
 
-  function upload(file: File | undefined) {
+  function choose(file: File | undefined) {
     if (!file) return
-    if (file.size > MAX_BYTES) setNotice('That file is over 5 MB. Please upload a smaller one.')
-    else void send(UPLOADED, undefined, file)
+    const tooBig = file.size > MAX_BYTES
+    setNotice(tooBig ? 'That file is over 5 MB. Please upload a smaller one.' : '')
+    setChosen(tooBig ? null : file)
+  }
+
+  function upload(file: File) {
+    setChosen(null)
+    void send(UPLOADED, undefined, file)
   }
 
   const waiting = pending !== null && pending.error === null
@@ -104,10 +112,10 @@ export default function ChatPage() {
           <button className="icon back" aria-label="Show chats" onClick={() => setShowList(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
           </button>
-          <span className="avatar" aria-hidden="true">A</span>
+          <img className="avatar" src="/icon.svg" alt="" />
           <div>
             <h1>Alumnx Assistant</h1>
-            <p>{waiting ? 'typing…' : 'Programs, careers and jobs'}</p>
+            <p>{waiting ? 'typing…' : 'online'}</p>
           </div>
         </header>
         <MessageList messages={messages} pending={pending} onRetry={() => pending && send(pending.text, pending.id, pending.file)} onAskAgain={(text) => send(text)}>
@@ -123,10 +131,11 @@ export default function ChatPage() {
           )}
           {notice && <p className="notice" role="alert">{notice}</p>}
         </MessageList>
-        <Composer key={view.current} waiting={waiting} onSend={(text) => send(text)} onUpload={() => picker.current?.click()} />
+        <Composer key={view.current} waiting={waiting} onSend={(text) => send(text)} onUpload={() => picker.current?.click()}
+          file={chosen} onSendFile={upload} onRemoveFile={() => setChosen(null)} />
         <input
           ref={picker} type="file" hidden aria-label="Resume file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          onChange={(e) => { upload(e.target.files?.[0]); e.target.value = '' }}
+          onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }}
         />
       </main>
     </div>

@@ -43,3 +43,19 @@ export const model = (name: string) => name.replace('openai/', '')
 const KEYS: Record<string, string> = { alumnx: 'Alumnx key', gemini: 'own Gemini key', groq: 'Groq key' }
 /** The model and whose key paid for it. */
 export const source = (name: string, provider?: string | null) => model(name) + (provider && KEYS[provider] ? ` (${KEYS[provider]})` : '')
+
+// Days are "2026-12-31", already in Indian time.
+const date = (day: string) => new Date(`${day}T00:00:00Z`)
+export const dayName = (day: string) => date(day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+export const shortDay = (day: string) => `${+day.slice(8)}/${+day.slice(5, 7)}`
+
+/** Every day since the first one with data, so a quiet day shows as a gap and not as if it never happened. */
+export function fillDays<T extends { day: string }>(data: T[], days: number, empty: (day: string) => T): T[] {
+  const byDay = new Map(data.map((d) => [d.day, d]))
+  const first = [...byDay.keys()].sort()[0] ?? ''
+  for (let back = 0; back < days; back++) {
+    const day = new Date(Date.now() - back * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    if (day > first && !byDay.has(day)) byDay.set(day, empty(day))
+  }
+  return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day))
+}

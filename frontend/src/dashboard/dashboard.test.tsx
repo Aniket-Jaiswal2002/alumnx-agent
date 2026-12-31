@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import DashboardPage from './DashboardPage'
+import { fillDays } from './words'
 
 const none = { blocked: 0, fallbacks: 0, timeouts: 0, busy: 0 }
 const SUMMARY = {
@@ -25,9 +26,9 @@ const TRACE = {
     { id: 'S3.1#5', path: 'Our programs > Accelerator > The two plans', vector_rank: 1, keyword_rank: 3 },
   ] },
   steps: [
-    { type: 'call', stage: 'answer', provider: 'alumnx', model: 'gemini-3.1-flash-lite', status: 'failed', error: 'timeout', ms: 12000, input_tokens: 7000, cached_tokens: 0, output_tokens: 0, cost_usd: 0.001 },
-    { type: 'switch', stage: 'answer', from_provider: 'alumnx', from_model: 'gemini-3.1-flash-lite', to_provider: 'groq', to_model: 'openai/gpt-oss-120b', reason: 'timeout' },
-    { type: 'call', stage: 'answer', provider: 'groq', model: 'openai/gpt-oss-120b', status: 'ok', error: null, ms: 500, input_tokens: 7000, cached_tokens: 6900, output_tokens: 90, cost_usd: 0.001 },
+    { type: 'call', start_ms: 100, stage: 'answer', provider: 'alumnx', model: 'gemini-3.1-flash-lite', status: 'failed', error: 'timeout', ms: 12000, input_tokens: 7000, cached_tokens: 0, output_tokens: 0, cost_usd: 0.001 },
+    { type: 'switch', start_ms: 12100, stage: 'answer', from_provider: 'alumnx', from_model: 'gemini-3.1-flash-lite', to_provider: 'groq', to_model: 'openai/gpt-oss-120b', reason: 'timeout' },
+    { type: 'call', start_ms: 12100, stage: 'answer', provider: 'groq', model: 'openai/gpt-oss-120b', status: 'ok', error: null, ms: 500, input_tokens: 7000, cached_tokens: 6900, output_tokens: 90, cost_usd: 0.001 },
   ],
 }
 const RUN = { id: 'r2', kind: 'kb', per_query: { input: 1500, cached: 0, output: 300, cost: 0.0009 }, searched: 23, section_hits: 22, fact_hits: 21, model: 'gemini-3.1-flash-lite', total: 30, passed: 29, at: CHAT.last, unsupported: 0, asked_again: 2, median_ms: 4000, cost_usd: 0.04 }
@@ -76,8 +77,12 @@ test('health shows cost, reply time, problems and the latest score at once', asy
   const totals = await screen.findByRole('region', { name: 'Totals' })
   expect(totals).toHaveTextContent('$0.0160')
   expect(totals).toHaveTextContent('4.2 s')
-  expect(await within(totals).findByText('29 of 30')).toBeInTheDocument()
-  expect(totals).toHaveTextContent('Dev set. Held-out set: 14 of 15')
+  expect(totals).toHaveTextContent('Questions today2')
+  expect(totals).toHaveTextContent('Satisfaction75%')
+  expect(totals).toHaveTextContent('3 of 4 ratings from people were happy')
+  const accuracy = await screen.findByRole('button', { name: /Accuracy tests/ })
+  expect(accuracy).toHaveTextContent('Dev set 29 of 30')
+  expect(accuracy).toHaveTextContent('Held-out set 14 of 15')
   const problems = screen.getByRole('region', { name: 'Problems' })
   for (const label of ['Blocked answers1', 'Fallbacks2', 'Timeouts0', 'Busy replies0']) expect(problems).toHaveTextContent(label)
 })
@@ -198,4 +203,41 @@ test('accuracy shows both held-out runs, each with the design it tested', async 
   expect(table).toHaveTextContent('Best 4 parts (live)13 of 15')
   expect(table).toHaveTextContent('Whole knowledge base (old design)14 of 15')
   EVALS.runs.shift()
+})
+
+test('health says when nobody has rated a reply yet', async () => {
+  const before = SUMMARY.human_feedback
+  SUMMARY.human_feedback = { happy: 0, neutral: 0, not_happy: 0 }
+  render(<DashboardPage />)
+  expect(await screen.findByRole('region', { name: 'Totals' })).toHaveTextContent('Satisfaction–no ratings from people yet')
+  SUMMARY.human_feedback = before
+})
+
+test('satisfaction and cost are charted day by day, with people and the AI apart', async () => {
+  render(<DashboardPage />)
+  const chart = await screen.findByRole('list', { name: 'Satisfaction per day' })
+  expect(within(chart).getByRole('listitem', { name: '30 Dec. Human provided: 3 happy, 1 neutral, 0 not happy. AI evaluated: 1 happy, 4 neutral, 2 not happy.' })).toBeInTheDocument()
+  const cost = screen.getByRole('list', { name: 'Cost per day' })
+  expect(within(cost).getByRole('listitem', { name: '30 Dec: $0.0160 for 8 questions' })).toBeInTheDocument()
+})
+
+test('a trace shows its steps on a timeline, each with its start, length and cost', async () => {
+  location.hash = '#conversations//c1'
+  render(<DashboardPage />)
+  const [first, change, last] = within(await screen.findByRole('list', { name: 'Timeline' })).getAllByRole('listitem')
+  expect(first).toHaveTextContent('Write the answer')
+  expect(first).toHaveTextContent('Timed out')
+  expect(first).toHaveTextContent('12.0 s')
+  expect(change).toHaveTextContent('Switched to gpt-oss-120b (Groq key)')
+  expect(last).toHaveTextContent('$0.0010')
+  // 12.1 s into 12.6 s
+  expect(last.querySelector<HTMLElement>('.track i')!.style.left).toBe('96%')
+})
+
+test('charts start at the first day with data and keep the quiet days after it', () => {
+  vi.useFakeTimers({ now: new Date('2027-01-02T10:00:00Z') })
+  const days = fillDays([{ day: '2026-12-30', n: 1 }], 30, (day) => ({ day, n: 0 }))
+  expect(days.map((d) => d.day)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
+  expect(fillDays([], 2, (day) => ({ day })).map((d) => d.day)).toEqual(['2027-01-01', '2027-01-02'])
+  vi.useRealTimers()
 })

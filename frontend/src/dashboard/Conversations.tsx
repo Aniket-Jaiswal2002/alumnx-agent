@@ -1,6 +1,7 @@
-import { getTracedChats, getTraces, type Check, type Problem, type Search, type Step, type Trace, type TracedConversation } from '../api'
+import { getTracedChats, getTraces, type Check, type Problem, type Search, type Trace, type TracedConversation } from '../api'
 import { Badge, Loaded, useLoad } from './parts'
-import { CATEGORIES, CHECKS, MOODS, REASONS, ROUTES, STAGES, count, say, seconds, source, usd, when } from './words'
+import Timeline from './Timeline'
+import { CATEGORIES, CHECKS, MOODS, REASONS, ROUTES, count, say, seconds, source, usd, when } from './words'
 
 const FILTERS: { key: Problem | ''; label: string }[] = [
   { key: '', label: 'All' }, { key: 'blocked', label: 'Blocked' }, { key: 'fallbacks', label: 'Fallback' },
@@ -34,25 +35,6 @@ function Found({ search }: { search: Search }) {
   return <>{search.query && `“${search.query}”, `}by {search.by}{search.chunks.map((c) => <div key={c.id}>{c.id} {c.path} ({how(c)})</div>)}</>
 }
 
-function StepRow({ step, n }: { step: Step; n: number }) {
-  if (step.type === 'switch') {
-    return (
-      <tr className="switch"><td>{n}</td><td>{say(STAGES, step.stage)}</td>
-        <td colSpan={5}>{step.to_model ? <>Switched from {source(step.from_model, step.from_provider)} to <b>{source(step.to_model, step.to_provider)}</b></> : <>{source(step.from_model, step.from_provider)} failed, with no other model left</>}: {say(REASONS, step.reason)}</td>
-      </tr>
-    )
-  }
-  return (
-    <tr>
-      <td>{n}</td><td>{say(STAGES, step.stage)}</td><td>{source(step.model, step.provider)}</td>
-      <td>{step.status === 'ok' ? <Badge tone="good">OK</Badge> : <Badge tone="bad">{step.error === 'timeout' ? 'Timed out' : 'Failed'}</Badge>}</td>
-      <td>{seconds(step.ms)}</td>
-      <td>{count(step.input_tokens)} in{step.cached_tokens > 0 && ` (${count(step.cached_tokens)} cached)`}, {count(step.output_tokens)} out</td>
-      <td>{usd(step.cost_usd)}</td>
-    </tr>
-  )
-}
-
 export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
   const switched = t.steps.filter((s) => s.type === 'switch' && s.to_model)
   return (
@@ -62,6 +44,7 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <span>{seconds(t.ms)} · {usd(t.cost_usd)}{flags(t).map((f) => <Badge key={f.key} tone={f.key === 'blocked' ? 'bad' : 'warn'}>{f.label}</Badge>)}</span>
       </summary>
       <p className="reply">{t.reply}</p>
+      {t.steps.length > 0 && <Timeline steps={t.steps} ms={t.ms} />}
       <dl>
         <dt>Route</dt><dd>{say(ROUTES, t.route)}{t.sorted_by === 'keywords' && ' (sorted by keywords, no model was free)'}</dd>
         <dt>Category</dt><dd>{say(CATEGORIES, t.category)}</dd>
@@ -80,12 +63,6 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <dd>{t.sources.length ? t.sources.map((s) => `${s.id} ${s.title}`).join(', ') : t.check?.section_ids.length ? `${t.check.section_ids.join(', ')} (not accepted)` : 'None'}</dd>
         <dt>Total</dt><dd>{seconds(t.ms)}, {count(t.tokens)} tokens, {usd(t.cost_usd)} estimated</dd>
       </dl>
-      {t.steps.length > 0 && (
-        <div className="scroll"><table>
-          <thead><tr><th>#</th><th>Stage</th><th>Model</th><th>Result</th><th>Time</th><th>Tokens</th><th>Est. cost</th></tr></thead>
-          <tbody>{t.steps.map((s, i) => <StepRow key={i} step={s} n={i + 1} />)}</tbody>
-        </table></div>
-      )}
     </details>
   )
 }

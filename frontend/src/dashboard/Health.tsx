@@ -1,6 +1,7 @@
 import { getBudget, getEvals, getSummary, type Budget, type Mood, type Problem } from '../api'
 import { Bars, Columns, Loaded, useLoad } from './parts'
-import { CATEGORIES, MOODS, REASONS, STAGES, count, say, seconds, source, usd, when } from './words'
+import Satisfaction from './Satisfaction'
+import { CATEGORIES, MOODS, REASONS, STAGES, count, dayName, fillDays, say, seconds, shortDay, source, usd, when } from './words'
 
 const PROBLEMS: { key: Problem; label: string; help: string }[] = [
   { key: 'blocked', label: 'Blocked answers', help: 'The quote failed the source check, so the user got a refusal instead' },
@@ -10,7 +11,8 @@ const PROBLEMS: { key: Problem; label: string; help: string }[] = [
 ]
 
 const moods = (m: Mood) => (['happy', 'neutral', 'not_happy'] as const).map((k) => ({ name: MOODS[k], value: m[k] }))
-const some = (m: Mood) => m.happy + m.neutral + m.not_happy > 0
+const size = (m: Mood) => m.happy + m.neutral + m.not_happy
+const TESTS = [{ kind: 'kb', name: 'Dev set' }, { kind: 'kb_held_out', name: 'Held-out set' }, { kind: 'jobs', name: 'Job matching' }]
 
 function KeyBudget({ budget: b }: { budget: Budget }) {
   const used = Math.min(100, Math.round((b.spent_usd / b.budget_usd) * 100))
@@ -35,20 +37,26 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
   const summary = useLoad(() => getSummary(days), `summary-${days}`, onSignedOut, (s) => s.scoring)
   const evals = useLoad(getEvals, 'evals', onSignedOut)
   const budget = useLoad(getBudget, 'budget', onSignedOut)
-  const latest = evals.data?.runs.find((r) => r.kind === 'kb')
-  const heldOut = evals.data?.runs.find((r) => r.kind === 'kb_held_out')
   return (
     <Loaded state={summary}>
-      {({ totals: t, days: byDay, stages, reasons, ...s }) => (
-        <>
-          <section className="tiles" aria-label="Totals">
-            <div className="tile"><span>Estimated cost</span><strong>{usd(t.cost_usd)}</strong><small>{usd(t.messages ? t.cost_usd / t.messages : 0)} a message</small></div>
+      {({ totals: t, days: byDay, stages, reasons, ...s }) => {
+        const rated = size(s.human_feedback)
+        return <>
+          <section className="tiles kpis" aria-label="Totals">
+            <div className="tile"><span>Questions today</span><strong>{count(s.today.messages)}</strong><small>{count(t.messages)} in this period, in {count(t.conversations)} chats</small></div>
             <div className="tile"><span>Average reply time</span><strong>{seconds(t.avg_ms)}</strong><small>from question to reply</small></div>
-            <div className="tile"><span>Messages answered</span><strong>{count(t.messages)}</strong><small>in {count(t.conversations)} conversations</small></div>
-            <button className="tile" onClick={onAccuracy}>
-              <span>Latest accuracy test</span><strong>{latest ? `${latest.passed} of ${latest.total}` : '–'}</strong><small>Dev set.{heldOut && ` Held-out set: ${heldOut.passed} of ${heldOut.total}`} ›</small>
-            </button>
+            <div className="tile"><span>Total cost</span><strong>{usd(t.cost_usd)}</strong><small>estimated, {usd(t.messages ? t.cost_usd / t.messages : 0)} a question</small></div>
+            <div className="tile human"><span>Satisfaction</span><strong>{rated ? `${Math.round((s.human_feedback.happy / rated) * 100)}%` : '–'}</strong>
+              <small>{rated ? `${s.human_feedback.happy} of ${rated} ratings from people were happy` : 'no ratings from people yet'}</small></div>
           </section>
+          <button className="card accuracy" onClick={onAccuracy}>
+            <b>Accuracy tests</b>
+            {TESTS.map(({ kind, name }) => {
+              const run = evals.data?.runs.find((r) => r.kind === kind)
+              return run && <span key={kind}>{name} <strong>{run.passed} of {run.total}</strong></span>
+            })}
+            <span className="more">See every run</span>
+          </button>
           <section className="tiles" aria-label="Problems">
             {PROBLEMS.map((p) => (
               <button key={p.key} className="tile" disabled={!t[p.key]} onClick={() => onProblem(p.key)}>
@@ -60,20 +68,33 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
             <section className="card human" aria-labelledby="human">
               <h2 id="human">Human provided</h2>
               <p className="note">What people pressed under a reply.</p>
-              {some(s.human_feedback) ? <Bars rows={moods(s.human_feedback)} unit="ratings" /> : <p>Nobody has rated a reply in this period.</p>}
+              {rated > 0 ? <Bars rows={moods(s.human_feedback)} unit="ratings" /> : <p>Nobody has rated a reply in this period.</p>}
             </section>
             <section className="card ai" aria-labelledby="ai">
               <h2 id="ai">AI evaluated</h2>
               <p className="note">A model’s guess for whole chats where nobody pressed a button. Never added to the ratings.</p>
-              {some(s.ai_sentiment) ? <Bars rows={moods(s.ai_sentiment)} unit="chats" /> : <p>No chats judged in this period.</p>}
+              {size(s.ai_sentiment) > 0 ? <Bars rows={moods(s.ai_sentiment)} unit="chats" /> : <p>No chats judged in this period.</p>}
               <p className="note">{s.scoring ? 'The AI is judging recent chats…' : `Judging cost ${usd(s.scoring_cost_usd)}, not in the totals above.`}</p>
             </section>
           </div>
+          <section className="card" aria-labelledby="mood-days">
+            <h2 id="mood-days">Satisfaction per day</h2>
+            <Satisfaction data={s.satisfaction_days} days={days} />
+          </section>
+          <div className="pair">
           <section className="card" aria-labelledby="categories">
             <h2 id="categories">Question categories</h2>
             {s.categories.length === 0 ? <p className="note">No questions in this period yet.</p>
               : <Bars rows={s.categories.map((c) => ({ name: say(CATEGORIES, c.category), value: c.count }))} unit="questions" />}
           </section>
+          <section className="card">
+            <h2>Cost per day</h2>
+            <Columns name="Cost per day" data={fillDays(byDay, days, (day) => ({ day, messages: 0, cost_usd: 0 })).map((d) => ({
+              key: d.day, value: d.cost_usd, cap: d.cost_usd ? `$${d.cost_usd.toFixed(3)}` : '', label: shortDay(d.day),
+              tip: `${dayName(d.day)}: ${usd(d.cost_usd)} for ${d.messages} ${d.messages === 1 ? 'question' : 'questions'}`,
+            }))} />
+          </section>
+          </div>
           {budget.data && <KeyBudget budget={budget.data} />}
           <section className="card">
             <h2>Where time, tokens and cost go</h2>
@@ -89,16 +110,7 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
               </table></div>
             )}
           </section>
-          <div className="pair">
-            <section className="card">
-              <h2>Messages per day</h2>
-              {byDay.length === 0 ? <p className="note">Nothing yet.</p> : (
-                <Columns name="Messages per day" data={byDay.map((d) => ({
-                  key: d.day, value: d.messages, label: `${+d.day.slice(8)}/${+d.day.slice(5, 7)}`,
-                  tip: `${d.day}: ${d.messages} messages, ${usd(d.cost_usd)}`,
-                }))} />
-              )}
-            </section>
+          <div>
             <section className="card">
               <h2>Why models were switched</h2>
               {reasons.length === 0 ? <p className="note">No switches in this period.</p> : (
@@ -109,7 +121,7 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
             </section>
           </div>
         </>
-      )}
+      }}
     </Loaded>
   )
 }

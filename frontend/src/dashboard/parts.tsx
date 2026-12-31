@@ -44,16 +44,16 @@ export const Badge = ({ tone, children }: { tone: keyof typeof MARKS; children: 
   <span className={`badge ${tone}`}><i aria-hidden="true">{MARKS[tone]}</i>{children}</span>
 )
 
-type Column = { key: string; label: string; value: number; tip: string }
+type Column = { key: string; label: string; value: number; tip: string; cap?: string }
 /** One series of columns. The value sits on each cap while there is room, and always in the tooltip. */
 export function Columns({ data, max, name }: { data: Column[]; max?: number; name: string }) {
-  const top = max ?? Math.max(1, ...data.map((d) => d.value))
+  const top = (max ?? Math.max(...data.map((d) => d.value))) || 1
   return (
-    <ul className="columns" aria-label={name}>
+    <ul className={data.length > 14 ? 'columns many' : 'columns'} aria-label={name}>
       {data.map((d) => (
         <li key={d.key} tabIndex={0} aria-label={d.tip}>
           <span className="tip" aria-hidden="true">{d.tip}</span>
-          <span className="cap" aria-hidden="true">{data.length <= 14 ? d.value : ''}</span>
+          <span className="cap" aria-hidden="true">{data.length <= 14 ? (d.cap ?? d.value) : ''}</span>
           <span className="bar" style={{ height: `${(d.value / top) * 120}px` }} />
           <span className="x" aria-hidden="true">{d.label}</span>
         </li>

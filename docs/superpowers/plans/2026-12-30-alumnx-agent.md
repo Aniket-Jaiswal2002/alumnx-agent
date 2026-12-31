@@ -405,6 +405,7 @@ These replace anything different in Tasks 1 to 6.
 
 - [x] Add question categories, and "Human provided" and "AI evaluated" satisfaction as separate charts. With seeded data, `human_feedback` and `ai_sentiment` are separate objects with the exact seeded counts.
 - [ ] Add calls and tokens used today per model against its limit. Opening the page calls `score_pending(idle_minutes=0)` in the background.
+- [x] Phase 2, 31 Dec, screens only: WhatsApp-style chat, KPI row, satisfaction and cost per day, trace timeline. Built on a local copy with made-up data and no AI keys.
 - [ ] Polish at 1280 px and 375 px, with data and empty. Check the live page. Commit.
 
 ### Task 12: Evals

@@ -6,7 +6,7 @@ import ChatPage from './ChatPage'
 const ANSWER = {
   id: 'a1', role: 'assistant', content: 'It costs ₹20,060 incl. GST.', created_at: '2026-12-31T10:00:00Z',
   kind: 'answer', category: 'programs_fees', feedback: null, jobs: [],
-  sources: [{ id: 'S3.1', title: 'AI FDE Accelerator' }], usage: { tokens: 7400, cost_usd: 0.00315 },
+  sources: [{ id: 'S3.1', title: 'AI FDE Accelerator', quote: '₹20,060 incl. GST' }], usage: { tokens: 7400, cost_usd: 0.00315 },
 }
 const REFUSAL = { ...ANSWER, id: 'a2', kind: 'refusal', content: "That's not in the knowledge base.", sources: [] }
 
@@ -47,10 +47,16 @@ test('a sent message appears at once and Send waits for the reply', async () => 
   expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
 })
 
-test('an answer shows its source, tokens and estimated cost', async () => {
+test('a source chip opens to the checked quote, and the answer shows tokens and estimated cost', async () => {
   render(<ChatPage />)
   await send('cost?')
-  expect(await screen.findByText('Source: AI FDE Accelerator')).toBeInTheDocument()
+  const chip = await screen.findByRole('button', { name: 'Source: AI FDE Accelerator' })
+  expect(chip).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText('₹20,060 incl. GST')).not.toBeInTheDocument()
+  await userEvent.click(chip)
+  expect(screen.getByText('₹20,060 incl. GST')).toBeInTheDocument()
+  await userEvent.click(chip)
+  expect(screen.queryByText('₹20,060 incl. GST')).not.toBeInTheDocument()
   expect(screen.getByText('7,400 tokens · est. $0.0032')).toBeInTheDocument()
 })
 
@@ -59,7 +65,7 @@ test('a refusal shows no source line', async () => {
   render(<ChatPage />)
   await send('Bangalore office?')
   await screen.findByText(REFUSAL.content)
-  expect(screen.queryByText(/^Source/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Source/ })).not.toBeInTheDocument()
 })
 
 test('a failed message stays on screen with Retry, and Retry sends it once', async () => {
@@ -157,7 +163,11 @@ const JOB = {
 }
 const JOBS = { ...ANSWER, id: 'j1', kind: 'jobs', content: 'Here is the job that fits best:', sources: [], jobs: [JOB] }
 const resume = new File(['%PDF-1.4'], 'asha-private-name.pdf', { type: 'application/pdf' })
-const upload = (file: File) => userEvent.upload(screen.getByLabelText('Resume file'), file)
+const pick = (file: File) => userEvent.upload(screen.getByLabelText('Resume file'), file)
+async function upload(file: File) {
+  await pick(file)
+  await userEvent.click(screen.getByRole('button', { name: 'Send resume' }))
+}
 
 test('an uploaded resume shows jobs with reasons, and its file name is not sent', async () => {
   let asked = ''
@@ -171,8 +181,10 @@ test('an uploaded resume shows jobs with reasons, and its file name is not sent'
   const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock
   expect((scrolled.contexts.at(-1) as Element).textContent).toContain('fits best') // the best job first, not the end of the list
   expect(scrolled.calls.at(-1)).toEqual([{ block: 'start' }])
-  for (const text of ['Acme · Pune, India / India · hybrid · 2-5 yrs', 'It uses your RAG work.', 'Python, RAG', 'Kafka', 'Strong match']) expect(card).toHaveTextContent(text)
-  const link = within(card).getByRole('link', { name: 'AI Engineer' })
+  expect(within(card).getAllByText(/^(Python|RAG)$/)).toHaveLength(2)
+  for (const text of ['Acme', 'Pune, India', 'hybrid', '2-5 yrs', 'It uses your RAG work.', 'Kafka', '85% match']) expect(card).toHaveTextContent(text)
+  expect(card).not.toHaveTextContent('India / India')
+  const link = within(card).getByRole('link', { name: 'Apply for AI Engineer' })
   expect(link).toHaveAttribute('href', JOB.url)
   expect(link).toHaveAttribute('target', '_blank')
   expect(within(log()).getByText('Uploaded a resume')).toBeInTheDocument()
@@ -190,7 +202,7 @@ test('a file the server cannot read gives its message and no Retry', async () =>
 
 test('a file over 5 MB is stopped before it is sent', async () => {
   render(<ChatPage />)
-  await upload(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' }))
+  await pick(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('over 5 MB')
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('resume'))).toBe(false)
 })
@@ -229,4 +241,43 @@ test('an old chat shows the rating given before', async () => {
   render(<ChatPage />)
   await userEvent.click(await screen.findByRole('button', { name: /Fees/ }))
   expect(await screen.findByRole('button', { name: 'Happy' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a chosen resume waits for Send, and can be removed', async () => {
+  render(<ChatPage />)
+  await pick(resume)
+  expect(screen.getByText('asha-private-name.pdf')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Remove file' }))
+  expect(screen.queryByText('asha-private-name.pdf')).not.toBeInTheDocument()
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('resume'))).toBe(false)
+})
+
+test('ticks turn from sent to answered', async () => {
+  let finish!: (r: Response) => void
+  routes['POST /api/conversations/c1/messages'] = () => new Promise((r) => (finish = r))
+  render(<ChatPage />)
+  expect(screen.getByText('online')).toBeInTheDocument()
+  await send('cost?')
+  expect(screen.getByRole('img', { name: 'Sent' })).toBeInTheDocument()
+  await waitFor(() => expect(finish).toBeDefined())
+  finish(json(ANSWER))
+  expect(await screen.findByRole('img', { name: 'Answered' })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'Sent' })).not.toBeInTheDocument()
+})
+
+test('a source saved without a quote is a plain label, not a button', async () => {
+  routes['POST /api/conversations/c1/messages'] = () => json({ ...ANSWER, sources: [{ id: 'S3.1', title: 'AI FDE Accelerator' }] })
+  render(<ChatPage />)
+  await send('cost?')
+  expect(await screen.findByText('AI FDE Accelerator')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Source/ })).not.toBeInTheDocument()
+})
+
+test('a job without a gap or a score shows neither', async () => {
+  routes['POST /api/conversations/c1/messages'] = () => json({ ...JOBS, jobs: [{ ...JOB, gap: 'None listed', score: null }] })
+  render(<ChatPage />)
+  await send('jobs')
+  const card = await screen.findByRole('listitem')
+  expect(card).not.toHaveTextContent('Gap')
+  expect(card).not.toHaveTextContent('match')
 })

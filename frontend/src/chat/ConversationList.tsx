@@ -29,6 +29,7 @@ export default function ConversationList({ conversations, activeId, onOpen, onNe
         {conversations.map((c) => (
           <li key={c.id}>
             <button aria-current={c.id === activeId || undefined} onClick={() => onOpen(c.id)}>
+              <svg className="kind" viewBox="0 0 24 24" aria-hidden="true"><path d={c.title === 'Uploaded a resume' ? 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5' : 'M4 5h16v11H10l-5 4v-4H4z'} /></svg>
               <span className="title">{c.title}</span>
               <time dateTime={c.updated_at}>{when(c.updated_at)}</time>
             </button>
