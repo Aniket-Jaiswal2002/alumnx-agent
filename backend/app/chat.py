@@ -141,7 +141,10 @@ def route_by_keywords(text: str) -> Classification:
 
 
 CONTACT = "For anything it doesn't cover, ask the Alumnx team at support@alumnx.com or on WhatsApp at +91 99490 14298."
-NOT_COVERED = re.compile(r"\b(doesn't|does not|don't|do not|isn't|is not|not) (currently |specifically |explicitly )?(mention|mentioned|cover|covered|list|listed|specify|specified|say|state)\b", re.I)
+NOT_COVERED = re.compile(
+    r"\b(doesn't|does not|don't|do not|isn't|is not|aren't|are not|not) (\w+ )?(mention|mentioned|cover|covered|list|listed|specify|specified|say|state|include|provide|provided|in the knowledge base"
+    r"|have (any |specific )?(information|details))\b|\bno (specific )?(information|details|mention)\b|\b(zikr|mention|jaankari|jankari|information|details?)\b.{0,25}\bnah?in?\b", re.I,
+)
 
 
 def with_contact(answer: str) -> str:

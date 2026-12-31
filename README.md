@@ -16,12 +16,12 @@ Chunks follow the knowledge base's own headings, tables are never cut, and each 
 ## How a resume becomes a job list
 
 1. **Read:** the PDF or Word file is read in memory, in a separate process with none of our keys, a 20-second limit and a memory limit, so a damaged or hostile file can't slow down or crash the chat. It is never saved, and neither is its name. Emails, phone numbers, links and postal addresses are removed before any model sees the text.
-2. **Profile:** the model lists skills, years, roles and qualifications. Code drops any skill the resume doesn't mention. Only this profile is stored.
+2. **Profile:** the model lists skills, years, roles and qualifications. Code drops any skill the resume doesn't mention, and adds well-known ones the model missed. Only this profile is stored.
 3. **Search:** the profile goes to `search_jobs_by_resume`, and the top role and skills to `search_jobs_by_keyword`, over one MCP connection. The client can call only these two tools; `post_job` is refused and a test proves it. Sending the profile instead of the raw resume also works better: from the raw text, the job board took a 6-year engineer for a fresher.
-4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume.
-5. **Check:** titles, companies and links always come from the job board. A reason that claims a skill the resume doesn't have is replaced.
+4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has, or a "Head of" title for someone early in their career. The board says "Fresher" when no level was given, so the title decides. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume. With no skill in common, a job can't score over 50.
+5. **Check:** titles, companies and links always come from the job board. A reason that claims a skill the resume doesn't have is replaced. A gap is shown only if the job lists that skill and the resume has it under no name: someone with FAISS isn't told that vector databases are missing.
 
-A typed search for a skill or role, such as "Find React jobs", follows the words typed and ignores the resume. "Only ones in Hyderabad?" narrows the last list.
+"Find React jobs" changes what is searched for, and a resume on file still decides the scores. Without a resume, jobs say "Relevant" instead of a score. "Only in Gurugram" keeps the search and adds a place. Code reads the place and filters the list, so the same words always give the same search.
 
 If the job board is down, the chat says so and keeps working. If only the ranking fails, jobs are shown in the board's own order.
 
@@ -101,10 +101,12 @@ Nothing was changed because of the first result. With only 15 questions, one mor
 | 31 Dec, 11:25 | same, after the review fixes | 29 of 30 | 0 |
 | 31 Dec, 12:10 | same, Alumnx key and Groq only | 29 of 30 | 0 |
 | 31 Dec, 12:29 | same, sources carry their quote | 29 of 30 | 0 |
+| 31 Dec, 13:28 | says what the knowledge base does list, then who to ask | 29 of 30 | 0 |
+| 31 Dec, 13:37 | same, after the review fixes | 29 of 30 | 0 |
 
 Answers vary a little between runs of the same code.
 
-**Job match test**, `evals/job_cases.json`: 4 made-up resumes with saved lists of real jobs, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails.
+**Job match test**, `evals/job_cases.json`: 6 cases with 5 made-up resumes and saved lists of real jobs, including what is typed after an upload and a search without a resume, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails, and so does a gap that is.
 
 | Job match run, 31 Dec 2026 (UTC) | Score | What we changed next |
 |---|---|---|
@@ -116,6 +118,9 @@ Answers vary a little between runs of the same code.
 | 11:08, 11:09, 11:09 | 4 of 4 three times | A review found a reason could claim a skill from the job's title. Now blocked, in the app and in this test |
 | 11:27, 11:27 | 4 of 4 twice | Moved from my own Gemini key to the Alumnx key; stricter experience limit |
 | 12:09 | 4 of 4 | Vague requests made the model list all 20 jobs and its reply was cut off. The list is now capped at 6 |
-| 12:15 | 4 of 4 | |
+| 12:15 | 4 of 4 | A real resume on the live app showed false gaps, a "Head of" job for a fresher and scores without a resume. Two new cases cover these |
+| 13:26 | 5 of 6 | A job that lists no skills scored 68. Without a shared skill the most is now 50 |
+| 13:27 | 6 of 6 | A review found more false gaps from other spellings. Skills that must never be a gap are now also listed by hand |
+| 13:36 | 6 of 6 | |
 
 **Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

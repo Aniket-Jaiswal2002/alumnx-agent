@@ -442,6 +442,19 @@
    "7e2ea04a",
    "6a597546",
    "e344ff8f"
+  ],
+  "never_a_gap": [
+   "Vector Databases",
+   "LLMS",
+   "LLM APIs",
+   "OpenAI API",
+   "Rag",
+   "Generative AI",
+   "GENAI",
+   "evaluation",
+   "AI",
+   "SQL",
+   "Prompt Engineering"
   ]
  },
  {
@@ -849,6 +862,14 @@
    "a2edfcc7",
    "c311aeb4",
    "f65ee81d"
+  ],
+  "never_a_gap": [
+   "React.js",
+   "ReactJS",
+   "Next.js",
+   "Node.js",
+   "Web App Development",
+   "JavaScript / TypeScript"
   ]
  },
  {
@@ -1125,6 +1146,12 @@
    "c311aeb4",
    "7e2ea04a",
    "6a597546"
+  ],
+  "never_a_gap": [
+   "Analytics",
+   "Statistics",
+   "Pandas",
+   "SQL"
   ]
  },
  {
@@ -1503,6 +1530,14 @@
    "26c5fda9",
    "dbee3791",
    "13965290"
+  ],
+  "never_a_gap": [
+   "Backend",
+   "REST APIs",
+   "APIS",
+   "System Design",
+   "Distributed Systems",
+   "SQL"
   ]
  },
  {
@@ -3071,6 +3106,32 @@
      "c82517c3"
     ]
    }
+  ],
+  "never_a_gap": [
+   "MCP",
+   "Model Context Protocol",
+   "evaluation",
+   "Agent Evals",
+   "Vector Databases",
+   "LLMS",
+   "LLM APIs",
+   "Rag",
+   "Retrieval / RAG",
+   "Generative AI",
+   "GENAI",
+   "Agentic AI",
+   "AI Agents",
+   "Agentic Workflows",
+   "Agent orchestration",
+   "Multi-Agent Systems",
+   "CI/CD",
+   "CICD",
+   "React",
+   "React.js",
+   "JavaScript / TypeScript",
+   "REST APIs",
+   "AI",
+   "SQL"
   ]
  },
  {

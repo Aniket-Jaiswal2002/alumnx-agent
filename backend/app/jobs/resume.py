@@ -7,7 +7,7 @@ from pathlib import Path
 from ..llm.base import Out
 from ..privacy import redact
 from .reader import DAMAGED, REFUSED, ResumeError
-from .words import KNOWN, mentions, plain
+from .words import KNOWN, in_text, mentions
 
 MAX_CHARS, MAX_SKILLS = 15_000, 40
 BOARD_SKILLS = 15  # the board matches on the whole text, so a long list only blurs its search
@@ -73,9 +73,9 @@ async def extract_profile(llm, text: str, **call) -> Profile:
     messages = [{"role": "system", "content": EXTRACT_PROMPT}, {"role": "user", "content": redact(text[:MAX_CHARS + 200])[:MAX_CHARS]}]
     found = await llm.complete("resume_extract", messages, Profile, **call)
     short = lambda items, n: [redact(i).strip()[:60] for i in items if i.strip()][:n]  # noqa: E731
-    skills = short([s for s in found.skills if mentions(text, s)], MAX_SKILLS)  # nothing the resume doesn't say
+    skills = short([s for s in found.skills if in_text(text, s)], MAX_SKILLS)  # nothing the resume doesn't say
     if skills or found.roles:  # not for a file that isn't a resume
-        skills += [s for s in KNOWN if mentions(text, s) and not any(mentions(have, s) for have in skills)]
+        skills += [s for s in KNOWN if in_text(text, s) and not any(mentions(have, s) for have in skills)]
     return Profile(
         skills=skills,
         years_experience=min(max(found.years_experience, 0), 50),

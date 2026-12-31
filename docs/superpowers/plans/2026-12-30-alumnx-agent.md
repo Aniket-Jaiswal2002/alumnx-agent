@@ -303,7 +303,7 @@ These replace anything different in Tasks 1 to 6.
 - 30% of a score is the checked share of skills. Gemini runs at temperature 0.
 - `evals/run_jobs.py` and the job gate are in place.
 - Files are read by `jobs/reader.py` in a separate process, one at a time, with time and memory limits.
-- A typed search for a skill or role ignores the resume (`Classification.use_resume`).
+- A typed search changes what is searched for. A resume on file still decides the scores and the level (`jobs/request.py`).
 
 ### Task 7: Read a resume safely
 

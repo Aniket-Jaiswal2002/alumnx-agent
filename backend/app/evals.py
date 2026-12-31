@@ -129,7 +129,8 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
 
 
 def gap_in_resume(case: dict, card: dict) -> str:
-    known = [s for s in card["gap"].split(", ") if s and has_skill(case["resume"], s)]
+    never = {s.lower() for s in case.get("never_a_gap", [])}  # written by hand, so the test doesn't share a mistake with the code
+    known = [s for s in card["gap"].split(", ") if s and (s.lower() in never or has_skill(case["resume"], s))]
     return f'"{card["title"]}" calls {known[0]} a gap, but the resume has it' if known else ""
 
 

@@ -11,7 +11,7 @@ from ..privacy import redact
 from .portal import Job, JobsClient, JobsUnavailable
 from .request import Ask, understand
 from .resume import BOARD_SKILLS, Profile, extract_profile
-from .words import false_claims, has_skill, lacks_skill, mentions, plain
+from .words import false_claims, has_skill, in_text, lacks_skill, mentions, plain
 
 MAX_TO_RANK, SHOWN, MIN_SCORE = 20, 5, 40
 NO_EVIDENCE = 50  # the most a job can score when none of its skills are in the resume
@@ -83,16 +83,19 @@ def years_asked(experience: str) -> tuple[int | None, int | None]:
     return int(m[1]), int(m[2]) if m[2] else None
 
 
-STARTER = re.compile(r"\b(intern|internship|trainee|apprentice|co-op|graduate|freshers?)\b", re.I)
+STARTER = re.compile(r"\b(intern|internship|trainee|apprentice|co-op|graduate|freshers?)\b(?! program)", re.I)
 JUNIOR = re.compile(r"\b(junior|jr|associate|entry[ -]level)\b", re.I)
 # The years a title implies, whatever the board says about the level.
 TITLES = (
     (8, re.compile(r"\b(head|principal|director|vp|avp|vice president|chief|cto)\b", re.I)),
-    (5, re.compile(r"\b(manager|architect|staff)\b", re.I)),
-    (3, re.compile(r"\b(senior|sr|lead(?! generation))\b", re.I)),
+    (5, re.compile(r"\b(manager|mgr|architect|staff)\b", re.I)),
+    (3, re.compile(r"\b(senior|snr|sr|leader|lead(?! generation))\b", re.I)),
     (4, re.compile(r"\b(iii|(development engineer|sde)[ -]?3)\b", re.I)),
     (2, re.compile(r"\bii\b", re.I)),
 )
+
+
+NOT_SENIOR = re.compile(r"\b(no|not|non|without|except)[ -](\w+ )?(senior|lead|manager|head)\b", re.I)
 
 
 def level(job: Job) -> str:
@@ -124,7 +127,7 @@ def blend(score: int, job: Job, profile: Profile | None) -> int:
     score = min(max(score, 0), 100)
     if not profile:
         return score
-    has = proven(profile)
+    has = " , ".join(profile.skills)  # a job title is no skill
     found = sum(has_skill(has, s) for s in job.skills)
     total = round(0.7 * score + 30 * (found / len(job.skills) if job.skills else 0.5))  # not listed: neutral
     return total if found or any(mentions(job.title, s) for s in profile.skills) else min(total, NO_EVIDENCE)
@@ -155,8 +158,10 @@ def make_card(job: Job, **ranked) -> dict:
 PRAISE = re.compile(r"\b(strong|great|ideal|excellent|perfect) (candidate|fit|match)\b", re.I)
 
 
-def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills: set[str], ask: Ask, resume: str = "") -> dict:
-    """Keeps only skills that are in the resume and the job, a gap that is in neither the profile nor the file, and a reason that claims nothing more."""
+def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills: set[str], ask: Ask, also: str | None = "") -> dict:
+    """Keeps only skills that are in the resume and the job, a gap that is in neither the profile nor the file, and a reason that claims nothing more.
+
+    also is what else the resume mentions. None means it was never checked, so no gap can be trusted."""
     why = item.why.strip()
     if not profile:  # nothing is known about the person, so there is nothing to score or match
         if re.search(r"\byou(r|rs|['’]ve)?\b", why, re.I):
@@ -166,7 +171,8 @@ def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills
     claimed = [s for s in item.matched_skills if has_skill(has, s) and mentions(asks, s)]
     matched = [*claimed, *(s for s in job.skills if has_skill(has, s))] or [s for s in profile.skills if mentions(asks, s)]
     matched = list(dict.fromkeys(own_words(s, profile) for s in matched))[:6]
-    gap = [s for s in dict.fromkeys(item.missing_skills) if mentions(" , ".join(job.skills), s) and lacks_skill(has, s) and not has_skill(resume, s)]
+    missing = dict.fromkeys(item.missing_skills) if also is not None else ()
+    gap = [s for s in missing if mentions(" , ".join(job.skills), s) and lacks_skill(has, s) and not has_skill(also, s)]
     if PRAISE.search(why) or false_claims(why, job.title, known_skills, has):
         if matched:
             why = f"It uses your skills in {listed(matched[:3])}."
@@ -199,7 +205,9 @@ class Jobs:
         else:
             if profile.skills or profile.roles:
                 await self._store.save_profile(conversation_id, profile.model_dump())
-                reply = await self.recommend(profile, Ask(), resume=text, **call)
+                seen: list[str] = []
+                reply = await self.recommend(profile, Ask(), also=text, seen=seen, **call)
+                await self._store.save_profile(conversation_id, profile.model_dump() | {"also": seen})
                 if reply.jobs:
                     years = f"{profile.years_experience:g} {'year' if profile.years_experience == 1 else 'years'} of experience" if profile.years_experience else "early career"
                     reply.content = f"I read your resume: {years}, with {', '.join(profile.skills[:5])}. {reply.content}"
@@ -213,29 +221,33 @@ class Jobs:
         """A resume on file always counts. The words typed decide what to look for, or narrow the last search."""
         saved, last = await self._store.profile(conversation_id), await self._store.last_ask(conversation_id)
         clean = redact(text)  # the job board sees what is taken from it
-        ask = understand(clean, redact(query.strip()) or clean[:100], use_resume, Ask.load(last))
+        ask = understand(clean, redact(query.strip()), use_resume, Ask.load(last))
+        also = (saved or {}).pop("also", None)  # not in profiles saved before 31 Dec, 7 pm
         said = " in ".join(filter(None, (ask.topic, " or ".join(ask.places))))
-        said = text if said.lower() in text.lower() else f"{text}\n(Meaning: {said})"
-        return await self.recommend(Profile(**saved) if saved else None, ask, said=said, conversation_id=conversation_id, **call)
+        said = clean if said.lower() in clean.lower() else f"{clean}\n(Meaning: {said})"
+        return await self.recommend(Profile(**saved) if saved else None, ask, said=said, also=None if also is None else " , ".join(also), conversation_id=conversation_id, **call)
 
-    async def recommend(self, profile: Profile | None, ask: Ask, said: str = "", resume: str = "", **call) -> Reply:
-        """resume is the text of the file, only during the upload itself."""
+    async def recommend(self, profile: Profile | None, ask: Ask, said: str = "", also: str | None = "", seen: list | None = None, **call) -> Reply:
+        """also is what the resume mentions beyond the profile: during the upload, the whole text. seen collects which of the board's skills are in it."""
         wide = bool(ask.places or ask.mode)
         keywords = [*(keywords_for(None if ask.topic else profile, ask.topic) if ask.topic or profile else []), *ask.keywords()]
-        looking = profile.as_text(BOARD_SKILLS) if profile and not ask.topic else " ".join((ask.topic, *ask.places, ask.mode)).strip() or said
+        looking = profile.as_text(BOARD_SKILLS) if profile and not ask.topic else " ".join((ask.topic, *ask.places, ask.mode)).strip() or re.sub(r"\[[^\]]*\]", " ", said).strip()
         trace = {"keywords": keywords, "ask": ask.as_dict(), "used_resume": profile is not None}
         try:
             found = await self._board.search(looking, keywords, wide)
         except JobsUnavailable:
             return Reply(kind="jobs", content=BOARD_DOWN, trace={"answered_by": "fixed_reply", "jobs": trace | {"found": 0, "ranked": False, "shown": 0}})
+        if seen is not None:
+            seen += sorted({s for j in found for s in j.skills if len(s) > 2 and in_text(also, s)})
         fitting = [j for j in found if ask.allows(j.location, j.mode)]
         if profile:
             roles, has = " , ".join(profile.roles), proven(profile)
-            fitting = [j for j in fitting if not wrong_level(j, profile.years_experience, ask.topic, roles)]
-            if len(fitting) > MAX_TO_RANK:  # keep the ones with the most skills in common
-                fitting.sort(key=lambda j: -sum(has_skill(has, s) for s in j.skills))
+            fitting = [j for j in fitting if not wrong_level(j, profile.years_experience, NOT_SENIOR.sub(" ", said), roles)]
+            if len(fitting) > MAX_TO_RANK:  # keep what they asked for, then the ones with the most skills in common
+                words = [w for w in plain(ask.topic).split() if w not in FILLER]
+                fitting.sort(key=lambda j: (-sum(mentions(" , ".join((j.title, *j.skills)), w) for w in words), -sum(has_skill(has, s) for s in j.skills)))
         fitting = fitting[:MAX_TO_RANK]
-        cards, ranked = await self._rank(profile, ask, said, resume, fitting, call) if fitting else ([], True)
+        cards, ranked = await self._rank(profile, ask, said, also, fitting, call) if fitting else ([], True)
         n, where = len(cards), " or ".join(ask.places)
         where = (f" {ask.mode}" if ask.mode else "", f" in {where}" if where else "")
         if not n:
@@ -252,7 +264,7 @@ class Jobs:
             "answered_by": "model" if ranked and fitting else "job_board", "jobs": trace | {"found": len(found), "ranked": ranked, "shown": n},
         })
 
-    async def _rank(self, profile: Profile | None, ask: Ask, said: str, resume: str, jobs: list[Job], call: dict) -> tuple[list[dict], bool]:
+    async def _rank(self, profile: Profile | None, ask: Ask, said: str, also: str | None, jobs: list[Job], call: dict) -> tuple[list[dict], bool]:
         board = "\n".join(
             f"{j.id} | {j.title} | {j.company or 'company not listed'} | {j.location} | {j.mode or 'mode not listed'} | "
             f"asks {level(j) or 'level not listed'} | skills: {', '.join(j.skills) or 'not listed'}" for j in jobs
@@ -271,4 +283,4 @@ class Jobs:
             if item.job_id in by_id and item.fits_request and item.score >= least and item.score > getattr(best.get(item.job_id), "score", -1):
                 best[item.job_id] = item
         top = sorted(best.values(), key=lambda i: -blend(i.score, by_id[i.job_id], profile))[:SHOWN]
-        return [checked_card(i, by_id[i.job_id], profile, skills, ask, resume) for i in top], True
+        return [checked_card(i, by_id[i.job_id], profile, skills, ask, also) for i in top], True

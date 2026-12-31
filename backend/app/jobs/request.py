@@ -1,6 +1,9 @@
 """Works out what a job request asks for. In code, so the same words always give the same search."""
 import re
 from dataclasses import asdict, dataclass
+from difflib import SequenceMatcher
+
+from .words import KNOWN, mentions, plain
 
 # The board writes both spellings, and a search for one doesn't find the other.
 PLACES = {
@@ -8,18 +11,29 @@ PLACES = {
     "Kolkata": ("Calcutta",), "Hyderabad": (), "Pune": (), "Noida": (), "Ahmedabad": (), "Jaipur": (), "Kochi": ("Cochin",), "Indore": (),
     "Chandigarh": (), "Mohali": (), "Coimbatore": (), "Thiruvananthapuram": ("Trivandrum",), "Visakhapatnam": ("Vizag",), "Vijayawada": (),
     "Lucknow": (), "Bhubaneswar": (), "Nagpur": (), "Surat": (), "Vadodara": (), "Mysuru": ("Mysore",), "Bhopal": (), "Goa": (), "India": (),
-    "San Francisco": (), "New York": (), "London": (), "Singapore": (), "Dubai": (), "United States": (), "United Kingdom": (), "Canada": (), "Germany": (),
+    "San Francisco": (), "New York": (), "London": (), "Singapore": (), "Dubai": (), "United States": ("USA",), "United Kingdom": (), "Canada": (), "Germany": (),
+    "Nashik": (), "Thane": (), "Aurangabad": (), "Patna": (), "Ranchi": (), "Raipur": (), "Kanpur": (), "Agra": (), "Varanasi": (), "Dehradun": (), "Guwahati": (),
+    "Mangaluru": ("Mangalore",), "Madurai": (), "Tiruchirappalli": ("Trichy",), "Warangal": (), "Rajkot": (), "Udaipur": (), "Jodhpur": (), "Ludhiana": (),
+    "Faridabad": (), "Ghaziabad": (), "Hubli": (), "Puducherry": ("Pondicherry",),
 }
+SHORT = (("United States", re.compile(r"\bU\.?S\.?(?!\w)")), ("United Kingdom", re.compile(r"\bU\.?K\.?(?!\w)", re.I)))  # "us" is a word, "US" is a place
 REGIONS = {"NCR": ("Delhi", "Gurugram", "Noida")}
 MODES = {"remote": r"remote(ly)?|work from home|wfh", "hybrid": r"hybrid", "office": r"on-?site|in-?office|office"}
 
+# Words that don't say what work they want, in English and in Hinglish.
 PLAIN_REQUEST = re.compile(
-    r"\b(a|also|an|and|any|are|around|at|based|can|could|do|find|fit|fits|for|from|get|give|have|i|in|is|it|job|jobs|just|like|list|located|location|looking"
-    r"|match|matching|matches|me|more|my|near|now|of|ok(ay)?|on|only|ones?|openings?|opportunit(y|ies)|or|please|positions?|profile|resume|cv|roles?|search|show|skills?|some|suggest|suit"
-    r"|that|the|them|there|these|those|this|to|vacanc(y|ies)|want|what about|which|with|work|you|your|cit(y|ies))\b", re.I,
+    r"\b(a|about|according|all|also|am|an|and|any|anything|anywhere|are|around|at|available|based|best|bring|call|can|check|cit(y|ies)|could|do|else|entry|every|experience|find|fit|fits"
+    r"|for|freshers?|from|get|give|good|have|hello|help|hey|hi|how|i|in|is|job|jobs|junior|just|kindly|latest|level|like|list|locations?|located|look|looking|match|matching|matches|me|more|most|my"
+    r"|near|nearby|need|new|now|of|ok(ay)?|on|only|ones?|openings?|opportunit(y|ies)|or|other|please|positions?|pls|profile|resume|cv|roles?|same|search|see|send|senior|show|similar|skills?|some"
+    r"|something|suggest|suit|suitable|suits|thanks?|that|the|them|then|there|these|this|those|to|top|us|vacanc(y|ies)|want|was|what|where|which|with|work|would|you|your"
+    r"|aur|bas|batao|bhi|chahiye|de|dekho|dena|dikha|dikhao|do|hai|hain|ka|ke|ki|ko|koi|kuch|kya|liye|main|me|mein|mera|mere|mujhe|naukri|se|sirf|wala|wale|wali)\b", re.I,
 )
-ABOUT_RESUME = re.compile(r"\b(resume|cv|profile|my skills?|suits? me|fits? me|for me)\b", re.I)
-NARROWS = re.compile(r"\b(only|just|ones?|those|these|instead|which of)\b", re.I)
+ABOUT_RESUME = re.compile(r"\b(resume|cv|profile|my (skills?|skillset|experience|background)|(suits?|fits?) me|for me)\b", re.I)
+NARROWS = re.compile(r"\b(only|just|ones?|those|these|instead|which of|sirf|bas|wale|wala|wali)\b", re.I)
+ANYWHERE = re.compile(r"\b(anywhere|any (place|city|location))\b", re.I)
+UNKNOWN_PLACE = re.compile(r"\b(?:in|near|around) (?:the )?([a-z]{4,}(?: [A-Z][a-z]+)?)\b", re.I)
+ROLE = re.compile(r"\b(engineer\w*|develop\w+|scientist|analyst|analytics|design\w*|architect|manager|consultant|tester|testing|intern|internship|researcher|writer|sales|marketing|finance|hr|devops)\b", re.I)
+ALSO_WORK = ("Go", "R", "C", "C#", "Excel", "AI", "Rust", "Scala", "PHP", "Ruby", "Swift", "Kotlin", "Angular", "Vue", "Full Stack", "Frontend", "Backend", "Data")
 
 
 @dataclass(frozen=True)
@@ -47,6 +61,15 @@ class Ask:
         return [*(s for p in self.places for s in (p, *PLACES.get(p, ())[:1])), *([self.mode] if self.mode else [])]
 
 
+def _alike(a: str, b: str) -> bool:
+    return SequenceMatcher(None, a.lower(), b.lower()).ratio() >= 0.8
+
+
+def _misspelt(word: str) -> str | None:
+    names = ((place, s) for place, others in PLACES.items() for s in (place, *others) if len(s) >= 6 and " " not in s)
+    return next((place for place, s in names if word[0].lower() == s[0].lower() and _alike(word, s)), None)
+
+
 def _take(text: str) -> tuple[str, tuple[str, ...], str]:
     """The text without its places and work mode, then those two."""
     places: list[str] = []
@@ -57,6 +80,12 @@ def _take(text: str) -> tuple[str, tuple[str, ...], str]:
         spellings = "|".join(re.escape(s) for s in sorted((place, *others), key=len, reverse=True))
         text, n = re.subn(rf"\b({spellings})\b", " ", text, flags=re.I)
         places += [place] if n else []
+    for place, short in SHORT:
+        text, n = short.subn(" ", text)
+        places += [place] if n else []
+    for word in re.findall(r"[A-Za-z]{5,}", text):  # "Hydrabad", "Gurgoan"
+        if not PLAIN_REQUEST.fullmatch(word) and (place := _misspelt(word)):
+            text, places = text.replace(word, " ", 1), [*places, place]
     mode = ""
     for name, pattern in MODES.items():
         text, n = re.subn(rf"\b({pattern})\b", " ", text, flags=re.I)
@@ -64,20 +93,46 @@ def _take(text: str) -> tuple[str, tuple[str, ...], str]:
     return text, tuple(dict.fromkeys(places)), mode
 
 
+def _work(text: str) -> list[str]:
+    """The words that could name a role or a skill."""
+    return re.findall(r"[\w][\w+#.-]*", PLAIN_REQUEST.sub(" ", re.sub(r"\[[^\]]*\]", " ", _take(text)[0])))
+
+
 def names_work(text: str) -> bool:
     """Whether a job request says what to look for, or is only "jobs for me" or a place."""
-    return bool(re.search(r"\w", PLAIN_REQUEST.sub(" ", _take(text)[0])))
+    return bool(_work(text))
+
+
+def is_work(topic: str) -> bool:
+    """A role or skill we are sure of, and not a kind of company."""
+    return bool(ROLE.search(topic)) or any(mentions(topic, s) for s in (*KNOWN, *ALSO_WORK))
+
+
+def _topic(text: str, query: str, narrows: bool) -> str:
+    """The role or skill this message names. query is the model's reading of it, which may repeat an earlier search."""
+    said, meant = _work(text), _work(query)
+    if not said:
+        return ""
+    if meant and query.strip() != text.strip()[:100]:
+        spoken, wanted = plain(" ".join(said)).split(), plain(" ".join(meant)).split()
+        same = any(a == b or (len(a) > 3 and _alike(a, b)) for a in spoken for b in wanted)
+        topic = " ".join(re.sub(r"\[[^\]]*\]", " ", _take(query)[0]).split())
+        topic = re.sub(r"^((find|show|search|jobs?|roles?|openings?|only) )+((me|in|at|for|as) )*|( (jobs?|roles?|openings?|ones?|for|freshers?|in|at|near))+$", "", topic, flags=re.I).strip(" ,.?!")
+        return topic if same or not (narrows or ABOUT_RESUME.search(text)) else ""
+    return "" if narrows or ABOUT_RESUME.search(text) or len(said) > 4 else " ".join(said)
 
 
 def understand(text: str, query: str, narrows: bool, last: Ask) -> Ask:
-    """query and narrows are the model's reading. They only matter when the text itself names something besides a place."""
+    """query and narrows are the model's reading. What the text itself says comes first."""
     _, places, mode = _take(text)
-    if names_work(text) and not (narrows and NARROWS.search(text)):
-        topic = " ".join(_take(query)[0].split())
-        topic = re.sub(r"^(jobs?|roles?|openings?) (in|at|for|as) |( (jobs?|roles?|openings?))?( (in|at|near|for))?$", "", topic, flags=re.I).strip(" ,.?!")
-        return Ask(topic or " ".join(PLAIN_REQUEST.sub(" ", _take(text)[0]).split())[:100], places, mode)
+    cue = bool(NARROWS.search(text))
+    if not places and cue and (m := UNKNOWN_PLACE.search(_take(text)[0])) and _work(m[1]) and not is_work(m[1]):
+        places, text = (m[1].title(),), text.replace(m[1], " ")
+    topic = _topic(text, query, narrows)
+    if topic and not (cue and not is_work(topic)):
+        return Ask(topic, places or (last.places if cue else ()), mode or (last.mode if cue else ""))
     if ABOUT_RESUME.search(text):
         return Ask("", places, mode)
-    if mode == "remote" and not places:
-        return Ask(last.topic, (), mode)  # remote work is in no city
+    if ANYWHERE.search(text) or (mode == "remote" and not places):  # remote work is in no city
+        return Ask(last.topic, (), mode)
     return Ask(last.topic, places or last.places, mode or ("" if places and last.mode == "remote" else last.mode))

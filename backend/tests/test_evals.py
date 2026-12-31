@@ -141,3 +141,8 @@ def test_a_score_without_a_resume_fails():
     case = {"resume": "", "profile": None}
     assert evals.score_step(case, {"text": "x"}, [card])[0] == "passed"
     assert evals.score_step(case, {"text": "x"}, [card | {"score": 100}])[0] == "wrong"
+
+
+def test_a_hand_written_skill_is_never_a_gap():
+    case = FRESHER | {"never_a_gap": ["Agent orchestration"]}
+    assert evals.gap_in_resume(case, {"title": "x", "gap": "Agent Orchestration"}) and not evals.gap_in_resume(case, {"title": "x", "gap": "Kafka"})

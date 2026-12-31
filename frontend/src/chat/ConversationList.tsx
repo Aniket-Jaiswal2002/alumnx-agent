@@ -70,7 +70,7 @@ export default function ConversationList({ conversations, activeId, starters, on
         {conversations.length <= FEW && starters.length > 0 && (
           <section className="starters">
             <h3>{conversations.length === 0 ? 'No chats yet' : 'Try asking'}</h3>
-            {conversations.length === 0 && <p>Your chats are saved on this browser. Start with one of these:</p>}
+            {conversations.length === 0 && <p>Only this browser can see your chats. Start with one of these:</p>}
             {starters.map((q) => <button key={q} onClick={() => onAsk(q)}>{q}</button>)}
           </section>
         )}

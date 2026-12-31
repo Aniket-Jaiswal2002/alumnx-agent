@@ -142,7 +142,7 @@ REACT_PUNE = Ask("React", ("Pune",))
     ("Find ai engineering job", "AI Engineer", False, Ask(), Ask("AI Engineer")),
     ("Python jobs in Delhi NCR", "Python jobs in Delhi NCR", False, Ask(), Ask("Python", ("Delhi", "Gurugram", "Noida"))),
     ("jobs that fit my resume", "", True, REACT_PUNE, Ask()),
-    ("only at startups", "startups", True, REACT_PUNE, REACT_PUNE),
+    ("only at startups", "startups", True, REACT_PUNE, REACT_PUNE), ("jobs in finance", "finance", False, Ask(), Ask("finance")),
     ("Find data analyst jobs", "", False, Ask(), Ask("data analyst")),
 ])
 def test_requests_are_understood_the_same_way_every_time(text, query, narrows, last, want):
@@ -187,3 +187,113 @@ async def test_a_job_that_lists_no_skills_cannot_score_high(talk):
     ])])
     [card] = up["jobs"]
     assert card["score"] == 50 and card["matched_skills"] == [] and "strong candidate" not in card["why"]
+
+
+# --- found by the review
+
+@pytest.mark.parametrize("text", ["I just want jobs that fit my profile, call me on +91 98765 43210", "just send matching jobs to asha.k@example.com"])
+@pytest.mark.parametrize("use_resume", [True, False])
+async def test_contact_details_in_a_message_never_reach_the_board(talk, text, use_resume):
+    board = Board(job(1))
+    _, provider = await talk(board, [sorted_as("", use_resume), ranked((1, 80, []))], text, resume=False)
+    assert board.asked and not any(x in str(board.asked) for x in ("98765", "asha", "contact"))
+    assert not any(x in str(c["messages"]) for c in provider.calls for x in ("98765", "asha"))
+
+
+@pytest.mark.parametrize("text, query, want", [
+    ("How about Hyderabad?", "Hyderabad", Ask("React", ("Hyderabad",))), ("what about Hyderabad then", "", Ask("React", ("Hyderabad",))),
+    ("anything in NCR?", "", Ask("React", ("Delhi", "Gurugram", "Noida"))), ("Hyderabad mein jobs dikhao", "Hyderabad", Ask("React", ("Hyderabad",))),
+    ("Pune wale", "Pune", REACT_PUNE), ("jobs anywhere", "", Ask("React")), ("only in Mumbai please, thanks", "Mumbai", Ask("React", ("Mumbai",))),
+    ("Suggest jobs according to my resume", "", Ask()), ("What jobs fit me?", "", Ask()), ("jobs matching my experience", "", Ask()), ("show the best jobs for me", "", Ask()),
+    ("jobs in Pune for freshers", "freshers Pune", REACT_PUNE), ("Only in Gurgoan", "Gurugram", Ask("React", ("Gurugram",))), ("Only in Hydrabad", "", Ask("React", ("Hyderabad",))),
+    ("Only in Nashik", "Nashik", Ask("React", ("Nashik",))), ("only in Xanadu", "Xanadu", Ask("React", ("Xanadu",))), ("only in the UK", "UK", Ask("React", ("United Kingdom",))),
+    ("only in the US", "US", Ask("React", ("United States",))), ("show us more", "", REACT_PUNE),
+    ("only Python jobs", "Python", Ask("Python", ("Pune",))), ("just show me Java jobs", "Java", Ask("Java", ("Pune",))), ("only senior ones", "senior", REACT_PUNE),
+    ("only React ones in Noida", "React Noida", Ask("React", ("Noida",))), ("Find pyhton jobs", "Python", Ask("Python")),
+])
+@pytest.mark.parametrize("narrows", [True, False])
+def test_everyday_words_never_become_a_search(text, query, want, narrows):
+    assert understand(text, query, narrows, REACT_PUNE) == want
+
+
+@pytest.mark.parametrize("resume, skill", [
+    ("AWS", "Amazon Web Services"), ("Amazon Web Services", "AWS"), ("GCP", "Google Cloud Platform"), ("Google Cloud", "GCP"), ("NLP", "Natural Language Processing"),
+    ("CI/CD", "CICD"), ("Power BI", "PowerBI"), ("RESTful APIs", "REST APIs"), ("scikit-learn", "sklearn"), ("Fine-tuning", "Finetuning"), ("PostgreSQL", "SQL"), ("MySQL", "SQL"),
+    ("PySpark", "Spark"), ("Machine Learning", "AI/ML"), ("Machine Learning", "ML Algorithms"), ("LLMOps", "LLM Operations"), ("RAG", "RAG pipelines"), ("MCP", "MCP Servers"),
+    ("AWS", "AWS/Azure"), ("Python", "Python/Java"),
+])
+def test_other_spellings_are_not_gaps(resume, skill):
+    assert not lacks_skill(resume, skill)
+
+
+@pytest.mark.parametrize("resume, skill", [("CI/CD", "UI/UX"), ("Data Visualization", "Data Pipelines"), ("Java", "JavaScript"), ("Machine Learning", "Kubernetes")])
+def test_real_gaps_stay(resume, skill):
+    assert lacks_skill(resume, skill)
+
+
+async def test_everyday_words_in_a_resume_are_not_skills():
+    from app.jobs.resume import extract_profile
+
+    class Says:
+        async def complete(self, *_, **__):
+            return Profile(skills=["Excel", "React"], years_experience=2, roles=["Marketing Executive"], qualifications=[], summary="")
+    text = "Excel. Campaigns for the next quarter, multi-node cluster. Able to react quickly. HVAC airflow design. Microsoft Certified Professional (MCP). Employee performance evaluation."
+    assert (await extract_profile(Says(), text)).skills == ["Excel"]
+    real = "ReactJS, NextJS and Node.js. Apache Airflow. An MCP server. LLM evaluation."
+    assert {"React", "Next.js", "Node.js", "Airflow", "MCP", "LLM Evaluation"} <= set((await extract_profile(Says(), real)).skills)
+
+
+@pytest.mark.parametrize("title, why, proven", [
+    ("Java (Spring Boot) Developer", "Your Java experience fits this role.", "Python"), ("Python, Django Developer", "Your Python work fits.", "Go"),
+    ("AI Engineer", "Your Kubernetes and Docker work fits.", "Python"),
+])
+def test_claims_are_checked_against_every_known_skill(title, why, proven):
+    assert false_claims(why, title, {"Java", "Python"}, proven)
+
+
+async def test_a_skill_seen_only_during_the_upload_is_remembered(talk, pool):
+    """Zephyr is on no list of ours. The job board named it while the file was still open."""
+    RESUME.append("Firmware on Zephyr.")
+    try:
+        board = Board(job(1, skills=("Python", "Zephyr"), location="Pune, India", **ENTRY))
+        [up, later], _ = await talk(board, [READ, ranked((1, 80, ["Zephyr"])), sorted_as("Pune", True), ranked((1, 80, ["Zephyr"]))], "Only in Pune")
+    finally:
+        RESUME.pop()
+    assert up["jobs"][0]["gap"] == later["jobs"][0]["gap"] == ""
+
+
+async def test_a_profile_saved_before_today_shows_no_gaps(talk, pool, app, client):
+    """Those kept only 15 skills, so a gap can't be trusted."""
+    [_], provider = await talk(Board(job(1, skills=("Python", "Kafka"), **ENTRY)), [READ, ranked((1, 80, ["Kafka"]))])
+    await pool.execute("update resume_profiles set profile = profile - 'also'")
+    provider.queue += [sorted_as("", True), ranked((1, 80, ["Kafka"]))]
+    chat = await pool.fetchval("select conversation_id from resume_profiles")
+    r = (await client.post(f"/api/conversations/{chat}/messages", json={"text": "jobs that fit my resume"})).json()
+    assert r["jobs"][0]["gap"] == ""
+
+
+async def test_a_long_list_keeps_the_jobs_that_were_asked_for(talk):
+    many = [job(n, location="Pune, India", skills=("Python", "RAG"), **ENTRY) for n in range(1, 26)]
+    react = job(99, title="React Developer", skills=("React",), location="Pune, India", **ENTRY)
+    [_, found], _ = await talk(Board(*many, react), [READ, ranked((1, 80, [])), sorted_as("React Pune", False), ranked((99, 30, ["React"]))], "Find React jobs in Pune")
+    assert titles(found) == ["React Developer"]
+
+
+@pytest.mark.parametrize("answer", [
+    "The knowledge base has no information about Mumbai.", "That is not in the knowledge base.", "It doesn't include details of a refund.", "It does not provide a date.",
+    "It doesn't have details on that.", "It makes no mention of Mumbai.", "It doesn’t actually mention Mumbai.", "Knowledge base mein Mumbai ka zikr nahi hai.",
+])
+def test_every_way_of_admitting_a_gap_gets_the_contact_line(answer):
+    from app.chat import with_contact
+    assert "support@alumnx.com" in with_contact(answer)
+    assert with_contact("The fee is ₹20,060. You do not need AI experience.").endswith("experience.")
+
+
+@pytest.mark.parametrize("title", ["Tech Leader", "Snr Engineer", "Engineering Mgr", "Graduate Program Manager", "Internship Program Director"])
+def test_other_senior_titles_are_dropped_too(title):
+    assert wrong_level(job(1, title=title, experience="Fresher"), 1)
+
+
+async def test_a_job_title_is_not_a_skill(talk):
+    [up], _ = await talk(Board(job(1, title="Platform Role", skills=("AI",), **ENTRY)), [READ.model_copy(update={"skills": ["Python"]}), ranked((1, 100, []))])
+    assert up["jobs"][0]["score"] <= 50
