@@ -297,3 +297,74 @@ def test_other_senior_titles_are_dropped_too(title):
 async def test_a_job_title_is_not_a_skill(talk):
     [up], _ = await talk(Board(job(1, title="Platform Role", skills=("AI",), **ENTRY)), [READ.model_copy(update={"skills": ["Python"]}), ranked((1, 100, []))])
     assert up["jobs"][0]["score"] <= 50
+
+
+# --- contact details typed in chat. Each test reads exactly what the job board was sent.
+
+CONTACTS = [
+    "9876543210", "98765 43210", "98765-43210", "987 654 3210", "987-654-3210", "9 8 7 6 5 4 3 2 1 0", "9-8-7-6-5-4-3-2-1-0", "09876543210", "(98765) 43210", "98765.43210",
+    "+919876543210", "+91 98765 43210", "+91-98765-43210", "+91-9876543210", "(+91) 98765 43210", "+91 987 654 3210", "0091 98765 43210", "+91  98765  43210", "+91 98765 – 43210",
+    "asha@example.com", "asha.k+jobs@example.co.in", "ASHA_K@Example.COM", "<asha@example.com>", "mailto:asha@example.com",
+]
+SENTENCES = [
+    "Find Python jobs in Pune, call me on {} after 6 pm", "{} is my contact, find Python jobs in Pune", "Find Python jobs in Pune {}",
+    "I just want jobs that fit my profile, reach me at {}, thanks", "only in Pune ({})", "Python jobs in Pune.My contact:{}.Please hurry",
+]
+
+
+def leaked(contact, sent):
+    """Any part of the contact detail that could identify someone, however it is spaced."""
+    sent = str(sent).lower()
+    if "@" in contact:
+        return any(part in sent for part in ("asha", "example.co"))
+    ours = ("after 6 pm", "0 years of experience")  # the only other digits: from the message, and from the saved resume
+    for phrase in ours:
+        sent = sent.replace(phrase, "")
+    return any(c.isdigit() for c in sent)
+
+
+@pytest.mark.parametrize("contact", CONTACTS)
+async def test_no_contact_detail_typed_in_chat_reaches_the_board(app, pool, contact):
+    """Every sentence, whether the model repeats the detail or not, before and after a resume, with and without a model to sort it."""
+    for sentence in SENTENCES:
+        text = sentence.format(contact)
+        for profile in (None, READ.model_dump() | {"also": []}):
+            for query in ("", "Python", text, f"Python {contact}"):
+                for use_resume in (True, False):
+                    board = Board(job(1, location="Pune, India", **ENTRY))
+                    provider = FakeProvider(ranked((1, 80, [])))
+                    jobs = Jobs(LLM([provider], Quota(pool, {}), retry_delay=0, round_delay=0), board, Remembers(profile))
+                    await jobs.search(text, query, use_resume, None, message_id=None)
+                    assert board.asked, text
+                    assert not leaked(contact, board.asked), (text, query, use_resume, board.asked)
+                    assert not leaked_to_model(contact, provider), (text, query)
+
+
+def leaked_to_model(contact, provider):
+    sent = " ".join(m["content"] for c in provider.calls for m in c["messages"][1:]).lower()
+    digits = "".join(c for c in contact if c.isdigit())[-10:]
+    return ("asha" in sent) if "@" in contact else digits in "".join(c for c in sent if c.isdigit())
+
+
+class Remembers:
+    def __init__(self, profile):
+        self._profile = profile
+
+    async def profile(self, _):
+        return dict(self._profile) if self._profile else None
+
+    async def last_ask(self, _):
+        return {"topic": "Python", "places": [], "mode": ""}
+
+
+@pytest.mark.parametrize("contact", ["+91 98765 43210", "98765-43210", "asha@example.com"])
+async def test_no_contact_detail_reaches_the_board_through_the_real_chat(talk, contact):
+    """The same through the chat API, with a resume on file, and again when no model can sort the message."""
+    board = Board(job(1, location="Pune, India", **ENTRY))
+    text = f"Find Python jobs in Pune, call me on {contact} after 6 pm"
+    _, provider = await talk(board, [READ, ranked((1, 80, [])), sorted_as(text, False), ranked((1, 80, []))], text)
+    assert len(board.asked) == 2 and not leaked(contact, board.asked[1])
+    board.asked.clear()
+    from app.llm.base import ProviderError
+    await talk(board, [ProviderError("down", retry=False), ranked((1, 80, []))], text, resume=False)
+    assert board.asked and not leaked(contact, board.asked)
