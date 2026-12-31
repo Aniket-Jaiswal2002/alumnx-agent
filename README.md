@@ -29,7 +29,7 @@ If the job board is down, the chat says so and keeps working. If only the rankin
 
 ### Keys, cost and privacy
 
-**Runs entirely on the organiser's Gemini key (≈₹0.09 per question); my own spend is ₹0. Resumes go through that key with the organiser's approval; contact details are stripped first.**
+Runs entirely on the organiser's Gemini key (≈₹0.09 per question); my own spend is ₹0. That key is logged by the organiser, so contact details (emails, phone numbers, links, addresses) are stripped before every AI call, and the upload box tells users Alumnx can see what the AI is sent. The organiser asked participants to test with their own resumes.
 
 - **Backup:** if that key fails or its budget is used, Groq's free tier answers. Groq has no embeddings, so search then goes by keywords only.
 - **What is stripped:** emails, phone numbers, links and postal addresses, from resumes and typed messages alike. This happens at the one place every model call passes through, so no step can skip it. `backend/tests/test_alumnx_key.py` checks it against a stand-in server.
