@@ -49,6 +49,9 @@ create table if not exists provider_events (
 
 alter table llm_calls add column if not exists error text;
 alter table provider_events add column if not exists message_id uuid references messages on delete set null;
+alter table provider_events add column if not exists from_provider text;
+alter table provider_events add column if not exists to_provider text;
+create index if not exists llm_calls_provider on llm_calls (provider, created_at);
 create index if not exists provider_events_message on provider_events (message_id);
 create index if not exists messages_question on messages ((meta ->> 'question_id'));
 

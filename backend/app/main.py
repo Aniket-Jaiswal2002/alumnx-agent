@@ -29,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await sync_chunks(pool)
         app.state.pool, app.state.store = pool, Store(pool)
         llm = build_llm(settings, pool)
+        app.state.budget = llm.budget
         app.state.chat = Chat(llm, load_sections(), Retriever(pool, llm))
         yield
         await pool.close()

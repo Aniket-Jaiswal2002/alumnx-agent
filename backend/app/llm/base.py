@@ -43,6 +43,10 @@ class Overloaded(ProviderError):
     """The model is too busy right now. Another model is a better bet than an immediate retry."""
 
 
+class BudgetUsed(Exception):
+    """The key has spent its monthly budget."""
+
+
 class BadOutput(Exception):
     """The model replied, and was paid for, but the reply doesn't match the schema."""
 

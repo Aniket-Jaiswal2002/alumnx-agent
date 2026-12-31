@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Never call `post_job`, including in tests. Allowed MCP tools: `search_jobs_by_resume`, `search_jobs_by_keyword`.
-- `ALUMNX_MCP_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`, `DASHBOARD_PASSCODE` and `COOKIE_SECRET` live only in environment variables: never in code, git, logs or the video.
+- `ALUMNX_MCP_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `GEMINI_FDE_TALENT_HUNT_KEY`, `DATABASE_URL`, `DASHBOARD_PASSCODE` and `COOKIE_SECRET` live only in environment variables: never in code, git, logs or the video.
 - Test only with your own resume or a made-up one. Only made-up resumes go in git.
 - The resume file is never written to disk or the database. Store extracted fields only.
 - KB source: `kb/alumnx-kb-2026-12-29.txt` (UTF-8 with BOM, 23 numbered sections).
@@ -270,6 +270,13 @@ The organiser asked to send only the relevant parts. This replaces the whole-KB 
 - [x] `submission/architecture-flowchart-v2.png`.
 - The held-out score (14 of 15) belongs to the old design. The set is not rerun.
 - Neon needs nothing extra: the app runs `create extension if not exists vector` itself.
+
+## 31 December: the Alumnx key
+
+- [x] Every Gemini call uses `generate_content`; the organiser's proxy answers 404 to the Interactions API.
+- [x] Order: Alumnx key, own Gemini key, Groq, then `gemini-helium` on the own key. Stops at 90% of the budget (`llm/budget.py`).
+- **For Tasks 7 to 9:** call the model with stages `extract_resume` and `rank_jobs`. They are not in `privacy.SHARED_STAGES`, so the Alumnx key is left out. Never add them. Job replies must be saved with `kind="jobs"`, which keeps the messages after them off that key.
+- **For Task 10:** use the stage `sentiment`, and pass `private=True` for a chat with a resume or job reply.
 
 ## 1 January: resume and jobs
 

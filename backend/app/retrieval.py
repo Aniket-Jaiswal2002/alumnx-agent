@@ -143,11 +143,15 @@ class Retriever:
 
     async def search(
         self, question: str, conversation_id: UUID | None = None, message_id: UUID | None = None, deadline: float = float("inf"),
+        private: bool = False, said: str = "",
     ) -> Found:
-        """Vector and keyword search, merged by rank. If the question can't be embedded, keywords alone."""
+        """Vector and keyword search, merged by rank. If the question can't be embedded, keywords alone.
+
+        said is the user's own wording. It joins the keyword search, because a rewritten question can lose an exact term.
+        """
         question = without_company(question)
-        vector = await self._llm.embed(question, conversation_id, message_id, deadline)
-        rows = await self._pool.fetch(SEARCH, None if vector is None else _vector(vector), question, CANDIDATES, RRF, TOP)
+        vector = await self._llm.embed(question, conversation_id, message_id, deadline, private)
+        rows = await self._pool.fetch(SEARCH, None if vector is None else _vector(vector), f"{question} {without_company(said)}", CANDIDATES, RRF, TOP)
         hits = [Hit(*r) for r in rows]
         found: dict[str, Chunk] = {}
         for hit in hits:

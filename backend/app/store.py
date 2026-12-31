@@ -64,7 +64,7 @@ class Store:
 
     async def recent(self, conversation_id: UUID, limit: int, before: UUID) -> list[dict]:
         rows = await self._pool.fetch(
-            "select role, content from messages where conversation_id = $1 and kind is distinct from 'error' "
+            "select role, content, kind from messages where conversation_id = $1 and kind is distinct from 'error' "
             "and created_at < (select created_at from messages where id = $3) "
             "order by created_at desc limit $2", conversation_id, limit, before,
         )

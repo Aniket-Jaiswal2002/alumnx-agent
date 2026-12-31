@@ -21,7 +21,7 @@ def by_heading(section_id, heading):
 class FakeEmbedder:
     """Points every question at one chunk by returning that chunk's own vector."""
 
-    model = "gemini-embedding-2"
+    name, model = "gemini", "gemini-embedding-2"
 
     def __init__(self, result):
         self.result, self.asked = result, []
@@ -81,7 +81,7 @@ async def test_an_old_index_is_replaced(pool):
 
 
 def retriever(pool, embedder):
-    return Retriever(pool, LLM([], Quota(pool, {}), retry_delay=0, embedder=embedder))
+    return Retriever(pool, LLM([], Quota(pool, {}), retry_delay=0, embedders=[embedder]))
 
 
 async def test_meaning_finds_a_chunk_that_shares_no_words(pool):
@@ -123,6 +123,14 @@ async def test_a_question_with_only_odd_characters_does_not_break_the_search(poo
         assert (await retriever(pool, FakeEmbedder(next(iter(VECTORS.values())))).search(text)).chunks
 
 
+async def test_the_users_own_words_are_searched_too(pool):
+    """The rewrite may spell out a short form that the knowledge base uses as it is."""
+    unrelated = FakeEmbedder(VECTORS[by_heading("S4.6", "Interview").id])
+    found = await retriever(pool, unrelated).search("When is Teaching Assistant support available?", said="When is TA support available?")
+    assert any("TA support for doubts" in c.text for c in found.chunks)
+    assert unrelated.asked == ["When is Teaching Assistant support available?"]
+
+
 async def test_the_company_name_does_not_steer_the_search(pool):
     embedder = FakeEmbedder(VECTORS["S4.6"])
     a = await retriever(pool, embedder).search("When is the Alumnx AI Labs demo day?")
@@ -143,7 +151,7 @@ PLANS = by_heading("S3.1", "The two plans")
 
 async def ask(pool, answer, embedder=None):
     provider = FakeProvider(KB, answer)
-    llm = LLM([provider], Quota(pool, {}), retry_delay=0, round_delay=0, embedder=embedder or FakeEmbedder(VECTORS[PLANS.id]))
+    llm = LLM([provider], Quota(pool, {}), retry_delay=0, round_delay=0, embedders=[embedder or FakeEmbedder(VECTORS[PLANS.id])])
     return await Chat(llm, SECTIONS, Retriever(pool, llm)).reply("aur placement wala?", []), provider, llm
 
 
@@ -153,7 +161,7 @@ async def test_the_model_sees_only_the_chunks_that_were_found(pool):
     prompt = provider.calls[1]["messages"][0]["content"]
     assert reply.kind == "answer" and PLANS.text in prompt
     assert "Mandava" not in prompt and len(prompt) < 14_000
-    assert llm.embedder.asked == ["price of the plan with placement support"]  # the rewritten question, not "aur placement wala?"
+    assert llm.embedders[0].asked == ["price of the plan with placement support"]  # the rewritten question, not "aur placement wala?"
     assert PLANS.id in [h["id"] for h in reply.trace["search"]["chunks"]]
 
 

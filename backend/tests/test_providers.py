@@ -1,11 +1,13 @@
 """Each provider's real SDK talks to a local server, so the request and response formats are exercised."""
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
 from app.llm.base import BadOutput, Out, Overloaded, ProviderError, RateLimited, Usage
+from app.llm import gemini
 from app.llm.gemini import Gemini
 from app.llm.groq import Groq
 from app.services import build_llm
@@ -29,6 +31,7 @@ def server():
         def do_POST(self):
             srv.seen.append((self.path, json.loads(self.rfile.read(int(self.headers["content-length"])))))
             status, headers, body = srv.reply
+            time.sleep(srv.delay)
             data = json.dumps(body).encode()
             self.send_response(status)
             for k, v in {"content-type": "application/json", "content-length": str(len(data)), **headers}.items():
@@ -40,7 +43,7 @@ def server():
             pass
 
     srv = HTTPServer(("127.0.0.1", 0), Handler)
-    srv.seen, srv.url = [], f"http://127.0.0.1:{srv.server_port}"
+    srv.delay, srv.seen, srv.url = 0, [], f"http://127.0.0.1:{srv.server_port}"
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield srv
     srv.shutdown()
@@ -57,11 +60,9 @@ def groq_reply(content, **headers):
 
 def gemini_reply(text):
     return 200, {}, {
-        "id": "x", "object": "interaction", "model": "gemini-helium", "status": "completed",
-        "created": "2026-12-31T00:00:00Z", "updated": "2026-12-31T00:00:00Z",
-        "steps": [{"type": "model_output", "content": [{"type": "text", "text": text}]}],
-        "usage": {"total_input_tokens": 90, "total_cached_tokens": 64, "total_output_tokens": 12,
-                  "total_thought_tokens": 30, "total_tokens": 132},
+        "candidates": [{"content": {"role": "model", "parts": [{"text": text}]}, "finishReason": "STOP"}],
+        "usageMetadata": {"promptTokenCount": 90, "cachedContentTokenCount": 64, "candidatesTokenCount": 12,
+                          "thoughtsTokenCount": 30, "totalTokenCount": 132},
     }
 
 
@@ -82,11 +83,20 @@ async def test_gemini_request_and_usage(server):
     done = await Gemini("key", base_url=server.url).complete("gemini-helium", HISTORY, Word)
     assert done.value.word == "hi"
     assert done.usage == Usage(90, 64, 42)  # thinking tokens are billed as output
-    [(_, body)] = server.seen
-    assert body["store"] is False  # nothing kept on Google's side
-    assert body["system_instruction"] == "rules"
-    assert [s["type"] for s in body["input"]] == ["user_input", "model_output", "user_input"]
-    assert body["response_format"]["mime_type"] == "application/json"
+    [(path, body)] = server.seen
+    assert path.endswith("models/gemini-helium:generateContent")  # the organiser's proxy supports no other call
+    assert body["systemInstruction"]["parts"][0]["text"] == "rules"
+    assert [(c["role"], c["parts"][0]["text"]) for c in body["contents"]] == [("user", "one"), ("model", "two"), ("user", "three")]
+    config = body["generationConfig"]
+    assert config["responseMimeType"] == "application/json" and config["responseJsonSchema"]["required"] == ["word"]
+    assert config["maxOutputTokens"] <= 4096 and "low" in str(config["thinkingConfig"]).lower()
+
+
+async def test_a_gemini_call_that_hangs_is_a_timeout(server, monkeypatch):
+    monkeypatch.setattr(gemini, "TIMEOUT_SECONDS", 0.3)
+    server.reply, server.delay = gemini_reply('{"word": "hi"}'), 1
+    with pytest.raises(ProviderError, match="timed out"):
+        await Gemini("key", base_url=server.url).complete("gemini-helium", HISTORY, Word)
 
 
 @pytest.mark.parametrize("make, reply", [(Groq, groq_reply), (Gemini, gemini_reply)])

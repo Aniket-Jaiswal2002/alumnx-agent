@@ -1,6 +1,6 @@
 import { getTracedChats, getTraces, type Check, type Problem, type Search, type Step, type Trace } from '../api'
 import { Badge, Loaded, useLoad } from './parts'
-import { CHECKS, REASONS, ROUTES, STAGES, count, model, say, seconds, usd, when } from './words'
+import { CHECKS, REASONS, ROUTES, STAGES, count, say, seconds, source, usd, when } from './words'
 
 const FILTERS: { key: Problem | ''; label: string }[] = [
   { key: '', label: 'All' }, { key: 'blocked', label: 'Blocked' }, { key: 'fallbacks', label: 'Fallback' },
@@ -18,7 +18,7 @@ function CheckResult({ check }: { check: Check | null }) {
 function answeredBy(t: Trace) {
   if (t.answered_by === 'model') {
     const last = t.steps.filter((s) => s.type === 'call' && s.stage === 'answer' && s.status === 'ok').at(-1)
-    return last?.type === 'call' ? model(last.model) : 'A model'
+    return last?.type === 'call' ? source(last.model, last.provider) : 'A model'
   }
   if (t.answered_by === 'closest_section') return 'No model: showed the closest knowledge base section'
   if (t.answered_by === 'busy') return 'No model: asked the user to try again'
@@ -38,13 +38,13 @@ function StepRow({ step, n }: { step: Step; n: number }) {
   if (step.type === 'switch') {
     return (
       <tr className="switch"><td>{n}</td><td>{say(STAGES, step.stage)}</td>
-        <td colSpan={5}>{step.to_model ? <>Switched from {model(step.from_model)} to <b>{model(step.to_model)}</b></> : <>{model(step.from_model)} failed, with no other model left</>}: {say(REASONS, step.reason)}</td>
+        <td colSpan={5}>{step.to_model ? <>Switched from {source(step.from_model, step.from_provider)} to <b>{source(step.to_model, step.to_provider)}</b></> : <>{source(step.from_model, step.from_provider)} failed, with no other model left</>}: {say(REASONS, step.reason)}</td>
       </tr>
     )
   }
   return (
     <tr>
-      <td>{n}</td><td>{say(STAGES, step.stage)}</td><td>{model(step.model)}</td>
+      <td>{n}</td><td>{say(STAGES, step.stage)}</td><td>{source(step.model, step.provider)}</td>
       <td>{step.status === 'ok' ? <Badge tone="good">OK</Badge> : <Badge tone="bad">{step.error === 'timeout' ? 'Timed out' : 'Failed'}</Badge>}</td>
       <td>{seconds(step.ms)}</td>
       <td>{count(step.input_tokens)} in{step.cached_tokens > 0 && ` (${count(step.cached_tokens)} cached)`}, {count(step.output_tokens)} out</td>
@@ -65,9 +65,10 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
       <dl>
         <dt>Route</dt><dd>{say(ROUTES, t.route)}{t.sorted_by === 'keywords' && ' (sorted by keywords, no model was free)'}</dd>
         <dt>Answered by</dt><dd>{answeredBy(t)}</dd>
+        {t.private && <><dt>Privacy</dt><dd>This chat may hold personal details, so the Alumnx key was not used</dd></>}
         <dt>Fallback</dt>
         <dd>{switched.length === 0 ? 'None' : switched.map((s, i) => s.type === 'switch' && (
-          <div key={i}>{model(s.from_model)} → {model(s.to_model!)}: {say(REASONS, s.reason)}</div>
+          <div key={i}>{source(s.from_model, s.from_provider)} → {source(s.to_model!, s.to_provider)}: {say(REASONS, s.reason)}</div>
         ))}</dd>
         {t.search && <><dt>Search</dt><dd><Found search={t.search} /></dd></>}
         <dt>Source check</dt><dd><CheckResult check={t.check} /></dd>

@@ -28,8 +28,10 @@ class Limit(BaseModel):
 
 
 # Groq's free plan, from its rate limits page on 30 Dec 2026. Gemini's limits come from MODEL_LIMITS.
+ALUMNX = "alumnx"  # the organiser's key: one limit over all its models
 GROQ_FREE = Limit(rpm=10, rpd=100, tpm=8_000, tpd=200_000)
 DEFAULT_LIMITS = {
+    ALUMNX: Limit(rpm=28),  # it allows 30
     "openai/gpt-oss-120b": GROQ_FREE,
     "openai/gpt-oss-20b": GROQ_FREE,
     "gemini-helium": Limit(window="pacific_day", count_cached=True),
@@ -55,11 +57,11 @@ class Quota:
         self._now = now or (lambda: datetime.now(UTC))
         self._synced: dict[str, tuple[datetime, int]] = {}
 
-    def _limit(self, model: str) -> Limit:
-        return self._limits.get(model) or Limit()
+    def _limit(self, model: str, provider: str = "") -> Limit:
+        return self._limits.get(ALUMNX if provider == ALUMNX else model) or Limit()
 
-    def tokens_per_minute(self, model: str) -> int | None:
-        return self._limit(model).tpm
+    def tokens_per_minute(self, model: str, provider: str = "") -> int | None:
+        return self._limit(model, provider).tpm
 
     def _day_start(self, limit: Limit) -> datetime:
         now = self._now()
@@ -67,8 +69,8 @@ class Quota:
             return now - timedelta(hours=24)
         return now.astimezone(PACIFIC).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    async def _used(self, db, model: str) -> asyncpg.Record:
-        limit = self._limit(model)
+    async def _used(self, db, model: str, provider: str = "") -> asyncpg.Record:
+        limit = self._limit(model, provider)
         synced_at = self._synced.get(model, (self._now(), 0))[0]
         return await db.fetchrow(
             """
@@ -77,9 +79,10 @@ class Quota:
                    coalesce(sum(tokens) filter (where created_at > $3), 0)::bigint as minute_tokens,
                    count(*) filter (where created_at > $5) as since_sync
             from (select created_at, input_tokens + output_tokens - case when $4 then 0 else cached_tokens end as tokens
-                  from llm_calls where model = $1 and created_at > $2) calls
+                  from llm_calls where created_at > $2 and case when $6 then provider = $7 else model = $1 and provider <> $7 end) calls
             """,
             model, self._day_start(limit), self._now() - timedelta(minutes=1), limit.count_cached, synced_at,
+            provider == ALUMNX, ALUMNX,
         )
 
     def _requests_today(self, model: str, used: asyncpg.Record) -> int:
@@ -94,10 +97,10 @@ class Quota:
         self, model: str, est_tokens: int, *, stage: str = "answer", provider: str = "",
         conversation_id: UUID | None = None, message_id: UUID | None = None,
     ) -> Reservation:
-        limit = self._limit(model)
+        limit = self._limit(model, provider)
         async with self._pool.acquire() as db, db.transaction():
-            await db.execute("select pg_advisory_xact_lock(hashtext($1))", model)
-            used = await self._used(db, model)
+            await db.execute("select pg_advisory_xact_lock(hashtext($1))", provider if provider == ALUMNX else model)
+            used = await self._used(db, model, provider)
             if (limit.rpd is not None and self._requests_today(model, used) + 1 > limit.rpd * DAILY_SHARE) or (
                 limit.tpd is not None and used["day_tokens"] + est_tokens > limit.tpd * DAILY_SHARE
             ):
@@ -122,12 +125,14 @@ class Quota:
         )
 
     async def record_switch(
-        self, stage: str, from_model: str, to_model: str | None, reason: str, message_id: UUID | None = None
+        self, stage: str, from_model: str, to_model: str | None, reason: str, message_id: UUID | None = None,
+        from_provider: str | None = None, to_provider: str | None = None,
     ) -> None:
         """to_model is None when there was no other model to try."""
         await self._pool.execute(
-            "insert into provider_events (stage, from_model, to_model, reason, message_id) values ($1, $2, $3, $4, $5)",
-            stage, from_model, to_model, reason, message_id,
+            "insert into provider_events (stage, from_model, to_model, reason, message_id, from_provider, to_provider) "
+            "values ($1, $2, $3, $4, $5, $6, $7)",
+            stage, from_model, to_model, reason, message_id, from_provider, to_provider,
         )
 
     def sync(self, model: str, remaining_requests: int) -> None:

@@ -7,6 +7,7 @@ export const REASONS: Record<string, string> = {
   daily_limit: 'its daily limit was reached',
   bad_output: 'it replied in the wrong format',
   error: 'it returned an error',
+  budget: 'the key reached the share of its monthly budget we allow',
 }
 export const CHECKS: Record<string, string> = {
   quote_found: 'the quote is in the cited section, word for word',
@@ -33,3 +34,6 @@ export const count = (n: number) => n.toLocaleString('en-IN')
 export const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 export const model = (name: string) => name.replace('openai/', '')
+const KEYS: Record<string, string> = { alumnx: 'Alumnx key', gemini: 'own Gemini key', groq: 'Groq key' }
+/** The model and whose key paid for it. */
+export const source = (name: string, provider?: string | null) => model(name) + (provider && KEYS[provider] ? ` (${KEYS[provider]})` : '')

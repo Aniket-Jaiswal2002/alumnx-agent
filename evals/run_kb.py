@@ -29,7 +29,7 @@ from app.services import build_llm  # noqa: E402
 AT_ONCE = 3
 HELD_OUT = ROOT / "evals" / "kb_questions_held_out.json"
 ROUNDS = 3  # a question the model was too busy to sort or answer is asked again
-SECONDS_APART = 9  # two calls a question, and Google's free tier allows 15 a minute. --fast skips this on a paid key
+SECONDS_APART = 7  # three calls a question, and the Alumnx key allows 30 a minute. --fast skips this on a paid key
 
 
 USAGE = """
@@ -83,7 +83,7 @@ async def main(held_out: bool, full_kb: bool, fast: bool) -> None:
     hits = [r["hit"] for r in results if r["hit"]]
     count = lambda outcome: sum(r["outcome"] == outcome for r in results)  # noqa: E731
     run = {
-        "id": str(uuid4()), "kind": kind, "model": llm.providers[0].model_for("answer"), "created_at": started.isoformat(),
+        "id": str(uuid4()), "kind": kind, "model": llm.providers[0].model_for("answer"), "key": llm.providers[0].name, "created_at": started.isoformat(),
         "fingerprint": fingerprint(), "total": len(results), "passed": count("passed"), "unsupported": count("unsupported"),
         "no_reply": count("no_reply"), "median_ms": int(statistics.median(r["ms"] for r in results)), "cost_usd": cost,
         "asked_again": len(again),

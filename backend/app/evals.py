@@ -79,7 +79,7 @@ def search_hit(question: dict, trace: dict, chunks: dict[str, Chunk]) -> tuple[b
 def answer_files() -> list[Path]:
     """Everything that can change an answer or its score."""
     app = ROOT / "backend" / "app"
-    return [KB_PATH, EMBEDDINGS, QUESTIONS, app / "chat.py", app / "kb.py", app / "retrieval.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
+    return [KB_PATH, EMBEDDINGS, QUESTIONS, app / "chat.py", app / "kb.py", app / "retrieval.py", app / "privacy.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
 
 
 def fingerprint(files: Iterable[Path] | None = None) -> str:

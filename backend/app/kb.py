@@ -76,6 +76,24 @@ def _backs(section: Section, part: str) -> bool:
     return _contains(section, part) or any(real(words[:i]) and real(words[i:]) for i in range(1, len(words)))
 
 
+def _strip(part: str) -> str:
+    return re.sub(r"^(an?|the) ", "", part.strip(" \"'*•."))
+
+
+def _split(quote: str, section: Section | None = None) -> list[str]:
+    """The parts of a quote joined with "..." or "|". A "|" that the section itself has there joins nothing."""
+    parts = []
+    for piece in re.split(r"\.{3,}|…", _plain(quote)):
+        cells = [c for cell in piece.split("|") if (c := _strip(cell))]
+        while cells:
+            size = next(
+                (n for n in range(len(cells), 1, -1) if section and _contains(section, " | ".join(cells[:n]))), 1
+            )
+            parts.append(" | ".join(cells[:size]))
+            cells = cells[size:]
+    return parts
+
+
 def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quote: str) -> tuple[list[str], str]:
     """Return the sections that back the quote and a reason code.
 
@@ -83,22 +101,23 @@ def judge_citation(sections: dict[str, Section], section_ids: Iterable[str], quo
 
     A quote may join parts with "..." or "|". Then every part must pass on its own and be in the same section.
     """
-    parts = [p for part in re.split(r"\.{3,}|…|\|", _plain(quote)) if (p := re.sub(r"^(an?|the) ", "", part.strip(" \"'*•.")))]
-    if not parts:
+    def proven(section: Section) -> bool:
+        return all(_proves_something(p) and _backs(section, p) for p in _split(quote, section))
+
+    if not _split(quote):
         return [], "no_quote"
-    if not all(_proves_something(p) for p in parts):
-        return [], "quote_too_short"
     ids = dict.fromkeys("S" + m[0] for i in section_ids if (m := re.search(r"\d(\.\d)?", i)))
     cited = [sections[i] for i in ids if i in sections]
-    if not cited:
-        return [], "no_such_section"
-    if any(all(_backs(s, p) for p in parts) for s in cited):
+    if any(proven(s) for s in cited):
         return [s.id for s in cited], "quote_found"
     related = [
         s for s in sections.values() if any(s.id.startswith(c.id + ".") or c.id.startswith(s.id + ".") for c in cited)
     ]
-    found = [s.id for s in related if all(_backs(s, p) for p in parts)][:1]
-    return found, "quote_found_nearby" if found else "quote_not_found"
+    if found := [s.id for s in related if proven(s)][:1]:
+        return found, "quote_found_nearby"
+    if not all(_proves_something(p) for p in _split(quote)):
+        return [], "quote_too_short"
+    return [], "quote_not_found" if cited else "no_such_section"
 
 
 def words(text: str) -> list[str]:

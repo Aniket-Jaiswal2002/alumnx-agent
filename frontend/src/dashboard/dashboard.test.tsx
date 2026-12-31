@@ -7,7 +7,7 @@ const none = { blocked: 0, fallbacks: 0, timeouts: 0, busy: 0 }
 const SUMMARY = {
   totals: { ...none, blocked: 1, fallbacks: 2, conversations: 3, messages: 8, tokens: 60000, cost_usd: 0.016, avg_ms: 4200 },
   days: [{ day: '2026-12-30', messages: 8, cost_usd: 0.016 }],
-  stages: [{ stage: 'answer', model: 'openai/gpt-oss-120b', calls: 5, failed: 1, avg_ms: 500, tokens: 40000, cost_usd: 0.01 }],
+  stages: [{ stage: 'answer', provider: 'groq', model: 'openai/gpt-oss-120b', calls: 5, failed: 1, avg_ms: 500, tokens: 40000, cost_usd: 0.01 }],
   reasons: [{ reason: 'overloaded', count: 2 }],
 }
 const CHAT = { ...none, blocked: 1, id: 'c1', title: 'Mentorship size?', last: '2026-12-30T10:00:00Z', messages: 1, tokens: 9000, cost_usd: 0.002 }
@@ -20,9 +20,9 @@ const TRACE = {
     { id: 'S3.1#5', path: 'Our programs > Accelerator > The two plans', vector_rank: 1, keyword_rank: 3 },
   ] },
   steps: [
-    { type: 'call', stage: 'answer', model: 'gemini-3.1-flash-lite', status: 'failed', error: 'timeout', ms: 12000, input_tokens: 7000, cached_tokens: 0, output_tokens: 0, cost_usd: 0.001 },
-    { type: 'switch', stage: 'answer', from_model: 'gemini-3.1-flash-lite', to_model: 'openai/gpt-oss-120b', reason: 'timeout' },
-    { type: 'call', stage: 'answer', model: 'openai/gpt-oss-120b', status: 'ok', error: null, ms: 500, input_tokens: 7000, cached_tokens: 6900, output_tokens: 90, cost_usd: 0.001 },
+    { type: 'call', stage: 'answer', provider: 'alumnx', model: 'gemini-3.1-flash-lite', status: 'failed', error: 'timeout', ms: 12000, input_tokens: 7000, cached_tokens: 0, output_tokens: 0, cost_usd: 0.001 },
+    { type: 'switch', stage: 'answer', from_provider: 'alumnx', from_model: 'gemini-3.1-flash-lite', to_provider: 'groq', to_model: 'openai/gpt-oss-120b', reason: 'timeout' },
+    { type: 'call', stage: 'answer', provider: 'groq', model: 'openai/gpt-oss-120b', status: 'ok', error: null, ms: 500, input_tokens: 7000, cached_tokens: 6900, output_tokens: 90, cost_usd: 0.001 },
   ],
 }
 const RUN = { id: 'r2', kind: 'kb', per_query: { input: 1500, cached: 0, output: 300, cost: 0.0009 }, searched: 23, section_hits: 22, fact_hits: 21, model: 'gemini-3.1-flash-lite', total: 30, passed: 29, at: CHAT.last, unsupported: 0, asked_again: 2, median_ms: 4000, cost_usd: 0.04 }
@@ -33,9 +33,12 @@ const EVALS = { runs: [
   { ...RUN, id: 'h1', kind: 'kb_held_out', total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
 ] }
 
+const BUDGET = { budget_usd: 0.55, spent_usd: 0.11, left_usd: 0.44, stop_at_usd: 0.495, stopped: false, source: 'the Alumnx usage page', checked_at: CHAT.last }
 let signedIn: boolean
+let budget: typeof BUDGET | null
 beforeEach(() => {
   signedIn = true
+  budget = BUDGET
   location.hash = ''
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -48,6 +51,7 @@ beforeEach(() => {
     if (url.includes('/conversations/c1')) return json({ id: 'c1', title: CHAT.title, messages: [TRACE] })
     if (url.includes('/conversations?')) return json(url.endsWith('only=busy') ? [] : [CHAT])
     if (url.includes('/evals')) return json(EVALS)
+    if (url.includes('/budget')) return json(budget)
     throw new Error(url)
   }))
 })
@@ -80,7 +84,7 @@ test('a problem count opens the traces behind it, with every reason in words', a
   await within(traces).findByText('How many people join?')
   for (const text of [
     'Knowledge base question', 'gpt-oss-120b', 'the quote is not in the cited section', 'limited to 50 leaders', 'Fifty leaders.',
-    'S3.2 (not accepted)', 'took too long to answer', 'Timed out', '12.0 s', '6,900 cached',
+    'gpt-oss-120b (Groq key)', 'gemini-3.1-flash-lite (Alumnx key) → gpt-oss-120b (Groq key)', 'S3.2 (not accepted)', 'took too long to answer', 'Timed out', '12.0 s', '6,900 cached',
   ]) expect(traces).toHaveTextContent(text)
 })
 
@@ -127,4 +131,32 @@ test('a trace lists what the search found and how', async () => {
   expect(traces).toHaveTextContent('“mentorship group size”, by keywords only')
   expect(traces).toHaveTextContent('S3.1#5 Our programs > Accelerator > The two plans (meaning #1, keywords #3)')
   expect(traces).toHaveTextContent('S3.1#1 Our programs > Accelerator (opening of the section)')
+})
+
+test('health shows what is left on the Alumnx key', async () => {
+  render(<DashboardPage />)
+  const card = await screen.findByRole('region', { name: 'Alumnx key budget' })
+  expect(card).toHaveTextContent('$0.4400 left of $0.5500')
+  expect(card).toHaveTextContent('Stops at $0.4950')
+  expect(within(card).getByRole('meter')).toHaveAttribute('aria-valuenow', '20')
+})
+
+test('health says when the Alumnx key has stopped, and shows nothing without that key', async () => {
+  budget = { ...BUDGET, spent_usd: 0.5, left_usd: 0.05, stopped: true }
+  const { unmount } = render(<DashboardPage />)
+  expect(await screen.findByText(/own Gemini key and Groq answer until/)).toBeInTheDocument()
+  unmount()
+  budget = null
+  render(<DashboardPage />)
+  await screen.findByRole('region', { name: 'Totals' })
+  expect(screen.queryByRole('region', { name: 'Alumnx key budget' })).not.toBeInTheDocument()
+})
+
+test('a private message says why the Alumnx key was not used', async () => {
+  location.hash = '#conversations//c1'
+  const fetched = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).includes('/conversations/c1') ? new Response(JSON.stringify({ id: 'c1', title: 't', messages: [{ ...TRACE, private: true }] })) : fetched(url, init))
+  render(<DashboardPage />)
+  expect(await screen.findByText(/may hold personal details, so the Alumnx key was not used/)).toBeInTheDocument()
 })

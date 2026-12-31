@@ -106,11 +106,11 @@ async def summary(request: Request, days: Window):
     )
     # Calls are matched to replies in the same window, so these rows add up to the totals.
     stages = await pool.fetch(
-        TURNS + f"""select c.stage, c.model, count(*) as calls, count(*) filter (where c.status <> 'ok') as failed,
+        TURNS + f"""select c.stage, c.provider, c.model, count(*) as calls, count(*) filter (where c.status <> 'ok') as failed,
         coalesce(avg(c.latency_ms) filter (where c.status = 'ok'), 0)::int as avg_ms,
         sum(c.input_tokens + c.output_tokens)::int as tokens, sum(c.cost_usd)::float as cost_usd
         from llm_calls c join turns t on t.question_id = c.message_id
-        where t.{SINCE} group by 1, 2 order by 1 desc, cost_usd desc""", days,
+        where t.{SINCE} group by 1, 2, 3 order by 1 desc, cost_usd desc""", days,
     )
     reasons = await pool.fetch(
         TURNS + f"""select e.reason, count(distinct e.message_id) as count from provider_events e
@@ -141,11 +141,11 @@ async def conversation(request: Request, conversation_id: UUID):
     turns = await pool.fetch(TURNS + "select * from turns where conversation_id = $1 order by created_at", conversation_id)
     asked = [t["question_id"] for t in turns]
     calls = await pool.fetch(
-        "select message_id, created_at, stage, model, status, error, latency_ms as ms, input_tokens, cached_tokens, "
+        "select message_id, created_at, stage, provider, model, status, error, latency_ms as ms, input_tokens, cached_tokens, "
         "output_tokens, cost_usd::float as cost_usd from llm_calls where message_id = any($1)", asked,
     )
     switches = await pool.fetch(
-        "select message_id, created_at, stage, from_model, to_model, reason from provider_events where message_id = any($1)", asked,
+        "select message_id, created_at, stage, from_provider, from_model, to_provider, to_model, reason from provider_events where message_id = any($1)", asked,
     )
     steps = defaultdict(list)
     for kind, rows in (("call", calls), ("switch", switches)):
@@ -158,7 +158,7 @@ async def conversation(request: Request, conversation_id: UUID):
             "id": str(t["id"]), "at": t["created_at"].isoformat(), "question": t["question"], "reply": t["reply"],
             "kind": t["kind"], "category": t["category"], "sources": t["meta"].get("sources", []),
             "route": trace.get("route"), "sorted_by": trace.get("sorted_by"), "answered_by": trace.get("answered_by"),
-            "check": trace.get("check"), "search": trace.get("search"), "ms": t["ms"], "tokens": t["tokens"], "cost_usd": t["cost_usd"],
+            "check": trace.get("check"), "search": trace.get("search"), "private": trace.get("private", False), "ms": t["ms"], "tokens": t["tokens"], "cost_usd": t["cost_usd"],
             "blocked": t["blocked"], "fallbacks": t["fallbacks"], "timeouts": t["timeouts"], "busy": t["busy"],
             "steps": [
                 {k: v for k, v in s.items() if k not in ("message_id", "created_at")}
@@ -166,6 +166,13 @@ async def conversation(request: Request, conversation_id: UUID):
             ],
         })
     return {"id": str(conversation_id), "title": title, "messages": messages}
+
+
+@router.get("/budget")
+async def budget(request: Request):
+    """What is left on the organiser's key, or null if that key is not set."""
+    found = request.app.state.budget
+    return await found.status() if found else None
 
 
 @router.get("/evals")

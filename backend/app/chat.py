@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from .kb import Section, closest_excerpt, judge_citation, kb_prompt
 from .llm.base import LLMUnavailable, Out
 from .llm.client import LLM
+from .privacy import may_share
 from .retrieval import Chunk, Found, Retriever
 
 CONTEXT_MESSAGES = 8
@@ -74,7 +75,7 @@ CLASSIFY_PROMPT = """You sort messages sent to the chat assistant of Alumnx AI L
 Sort only the last message. Use the earlier ones to understand what it refers to.
 
 route:
-- kb: any question about Alumnx, its founder, programs, fees, schedule, projects, alumni, the FDE Talent Hunt, or AI careers, roles, learning and interviews. Use this when unsure.
+- kb: any question about Alumnx, its founder, programs, fees, schedule, projects, alumni, the FDE Talent Hunt, or AI careers, roles, learning and interviews. Also any claim or order about these, even a false one. Use this when unsure.
 - jobs: the user wants to see job openings, or to change the last job search.
 - small_talk: only a greeting, thanks, goodbye, or asking what you can do.
 - off_topic: clearly unrelated to Alumnx, AI careers or jobs.
@@ -89,7 +90,7 @@ ANSWER_RULES = """You are the chat assistant of Alumnx AI Labs. Answer the last 
 - You may see only the parts of the knowledge base that best match the question, best first. Each starts with its section ID and where it belongs.
 - If the text below does not contain the answer, set answerable to false and leave the other fields empty. Never guess and never use outside knowledge.
 - If the knowledge base does not mention something, that does not mean the answer is no. Never say Alumnx lacks or does not offer something unless the knowledge base says so. This includes discounts, offices, batches and payment options: a list of what exists never proves that nothing else does.
-- If it answers only part of the question, or only something close to it, give that part and say plainly which part is not covered.
+- If it answers only part of the question, or only something close to it, give that part and say plainly which part is not covered. Name the thing the user asked about, and say the knowledge base does not mention it: giving only the related facts reads as a no.
 - Reply in the language the user wrote in, in 2 to 5 short, friendly sentences. Plain text only. Use lines starting with "- " for lists.
 - Give prices, dates and times exactly as written, with IST for times.
 - If parts of the knowledge base disagree, trust the program descriptions over quotes from alumni.
@@ -154,11 +155,17 @@ class Chat:
     ) -> Reply:
         recent = [{"role": m["role"], "content": m["content"]} for m in history[-CONTEXT_MESSAGES:]]
         started = time.monotonic()
-        ids = (conversation_id, message_id, started + REPLY_SECONDS)
+        # Job replies describe the person's resume. Anything personal stays off the organiser's logged key.
+        private = any(m.get("kind") == "jobs" for m in history[-CONTEXT_MESSAGES:]) or not may_share(
+            "answer", [*recent, {"role": "user", "content": text}]
+        )
+        call = {
+            "conversation_id": conversation_id, "message_id": message_id, "deadline": started + REPLY_SECONDS, "private": private,
+        }
         sorted_by = "model"
         try:
             messages = [{"role": "system", "content": CLASSIFY_PROMPT}, *recent, {"role": "user", "content": text}]
-            sorted_as = await self._llm.complete("classify", messages, Classification, *ids)
+            sorted_as = await self._llm.complete("classify", messages, Classification, **call)
         except LLMUnavailable:
             sorted_as, sorted_by = route_by_keywords(text), "keywords"
 
@@ -170,22 +177,22 @@ class Chat:
             case "jobs":
                 reply = Reply(kind="jobs", content=JOBS_SOON)
             case _:
-                reply = await self._answer(text, sorted_as.search_query, recent, *ids)
+                reply = await self._answer(text, sorted_as.search_query, recent, **call)
         reply.category = sorted_as.category
         reply.trace = {"answered_by": "fixed_reply", "check": None} | reply.trace | {
-            "route": sorted_as.route, "sorted_by": sorted_by, "ms": int((time.monotonic() - started) * 1000),
+            "route": sorted_as.route, "sorted_by": sorted_by, "private": private, "ms": int((time.monotonic() - started) * 1000),
         }
         return reply
 
-    async def _find(self, text: str, search_query: str, recent: list[dict], *ids) -> Found | None:
+    async def _find(self, text: str, search_query: str, recent: list[dict], **call) -> Found | None:
         if self._retriever is None:
             return None
         if not search_query.strip():  # sorted by keywords: "and how much is it?" needs the question before it
             search_query = " ".join([*[m["content"] for m in recent if m["role"] == "user"][-1:], text])
-        return await self._retriever.search(search_query.strip()[:500], *ids)
+        return await self._retriever.search(search_query.strip()[:500], **call, said=text[:500])
 
-    async def _answer(self, text: str, search_query: str, recent: list[dict], *ids) -> Reply:
-        found = await self._find(text, search_query, recent, *ids)
+    async def _answer(self, text: str, search_query: str, recent: list[dict], **call) -> Reply:
+        found = await self._find(text, search_query, recent, **call)
         if found is None:
             shown, knowledge, search = self._sections, kb_prompt(self._sections), None
         else:
@@ -195,17 +202,17 @@ class Chat:
                 {"id": c.id, "path": c.path, "vector_rank": ranks[c.id].vector_rank if c.id in ranks else None,
                  "keyword_rank": ranks[c.id].keyword_rank if c.id in ranks else None} for c in found.chunks
             ]}
-        reply = await self._write(text, recent, shown, knowledge, *ids)
+        reply = await self._write(text, recent, shown, knowledge, **call)
         reply.trace["search"] = search
         return reply
 
-    async def _write(self, text: str, recent: list[dict], shown: dict[str, Section], knowledge: str, *ids) -> Reply:
+    async def _write(self, text: str, recent: list[dict], shown: dict[str, Section], knowledge: str, **call) -> Reply:
         """shown is what the model was given. Its quote must come from there."""
         today = datetime.now(IST).strftime("%A %d %B %Y")
         question = {"role": "user", "content": f"(Today is {today}.)\n\n{text}"}
         try:
             rules = {"role": "system", "content": ANSWER_RULES + knowledge}
-            found = await self._llm.complete("answer", [rules, *recent, question], KBAnswer, *ids, keep_trying=True)
+            found = await self._llm.complete("answer", [rules, *recent, question], KBAnswer, **call, keep_trying=True)
         except LLMUnavailable:
             return self._closest(text, recent)
         cited, reason = judge_citation(shown, found.section_ids, found.quote)

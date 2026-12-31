@@ -127,3 +127,15 @@ def test_the_source_check_says_why(ids, quote, reason):
     cited, why = judge_citation(load_sections(), ids, quote)
     assert why == reason
     assert bool(cited) == reason.startswith("quote_found")
+
+
+@pytest.mark.parametrize("quote, reason", [
+    # The knowledge base line is "Vector Embeddings in RAG | Vector Databases", so that "|" joins nothing.
+    ("Retrieval Augmented Generation (RAG) | Vector Embeddings in RAG | Vector Databases", "quote_found"),
+    ("Vector Embeddings in RAG | Vector Databases", "quote_found"),
+    ("Vector Embeddings in RAG | Graph Databases", "quote_too_short"),  # half invented
+    ("Vector Embeddings in RAG | Graph Databases for every learner", "quote_not_found"),
+    ("Vector Databases", "quote_too_short"),
+])
+def test_a_bar_that_is_in_the_knowledge_base_is_not_a_join(quote, reason):
+    assert judge_citation(load_sections(), ["S3.1"], quote)[1] == reason
