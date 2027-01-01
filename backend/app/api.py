@@ -11,6 +11,8 @@ from pydantic import BaseModel
 from .chat import CONTEXT_MESSAGES, Reply
 from .jobs.reader import MAX_BYTES, TOO_BIG, ResumeError
 from .jobs.resume import read_file
+from .stages import recording
+from .store import UPLOADED
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -19,8 +21,6 @@ COOKIE = "bid"
 ONE_YEAR = 365 * 24 * 3600
 MAX_CHARS = 2000
 MESSAGES_PER_WINDOW, WINDOW_MINUTES = 20, 10
-
-UPLOADED = "Uploaded a resume"  # shown in the chat. The file name is not kept, since it often holds a name
 
 _locks: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
 
@@ -151,12 +151,14 @@ async def _respond(request: Request, conversation: UUID, browser: UUID, question
                 await _check_rate(store, browser)
                 await store.add_question(conversation, question_id, text)
         history = await store.recent(conversation, CONTEXT_MESSAGES, before=question_id)
-        try:
-            reply = await make_reply(history, question_id)
-        except Exception:
-            log.exception("Reply failed")
-            reply = Reply(kind="error", content="Something went wrong on my side. Please try that again.",
-                          trace={"answered_by": "crashed"})
+        with recording() as recorder:
+            try:
+                reply = await make_reply(history, question_id)
+            except Exception:
+                log.exception("Reply failed")
+                reply = Reply(kind="error", content="Something went wrong on my side. Please try that again.",
+                              trace={"answered_by": "crashed", "ms": recorder.now_ms()})
+            reply.trace |= recorder.trace()
         saved = await store.add_reply(conversation, question_id, reply)
     await request.app.state.sentiment.start()  # other chats that have gone quiet. It runs in the background
     return saved

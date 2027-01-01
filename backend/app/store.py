@@ -6,6 +6,7 @@ import asyncpg
 from .chat import Reply
 
 TITLE_CHARS = 40
+UPLOADED = "Uploaded a resume"  # shown in the chat. The file name is not kept, since it often holds a name
 
 MESSAGES = """
 select m.id, m.role, m.content, m.kind, m.category, m.meta, m.created_at, f.value as feedback,
@@ -35,6 +36,25 @@ def _message(row: asyncpg.Record) -> dict:
 def _titles(jobs: list[dict] | None) -> str:
     """The cards are not part of the text, so the model needs to be told which jobs were shown."""
     return "".join(f"\n- {j['title']}" + (f" at {j['company']}" if j["company"] else "") for j in jobs or [])
+
+
+def resume_title(jobs: list[dict], skills: list[str]) -> str:
+    """Names a chat that began with a resume: "Resume → 5 jobs (Python, FastAPI)"."""
+    strong = sum(not j.get("partial") for j in jobs)
+    if strong:
+        found = f"{strong} job{'s' * (strong > 1)}"
+    else:
+        found = f"{len(jobs)} partial match{'es' * (len(jobs) > 1)}" if jobs else "no strong matches"
+    title, named = f"Resume → {found}", []
+    for skill in skills:
+        if len(named) < 2 and len(f"{title} ({', '.join([*named, skill])})") <= TITLE_CHARS:
+            named.append(skill)
+    return f"{title} ({', '.join(named)})" if named else title
+
+
+def short(text: str) -> str:
+    title = " ".join(text.split())
+    return title if len(title) <= TITLE_CHARS else title[: TITLE_CHARS - 1].rstrip() + "…"
 
 
 class Store:
@@ -129,14 +149,11 @@ class Store:
         return True
 
     async def add_question(self, conversation_id: UUID, id: UUID, text: str) -> None:
-        title = " ".join(text.split())
-        if len(title) > TITLE_CHARS:
-            title = title[: TITLE_CHARS - 1].rstrip() + "…"
         async with self._pool.acquire() as db, db.transaction():
             await db.execute(
                 "update conversations set updated_at = now(), title = case when exists "
-                "(select 1 from messages where conversation_id = $1) then title else $2 end where id = $1",
-                conversation_id, title,
+                "(select 1 from messages where conversation_id = $1) and title <> $3 then title else $2 end where id = $1",
+                conversation_id, short(text), UPLOADED,  # an upload that found nothing out leaves the name to the next question
             )
             await db.execute(
                 "insert into messages (id, conversation_id, role, content) values ($1, $2, 'user', $3)",
@@ -150,4 +167,29 @@ class Store:
             "values ($1, 'assistant', $2, $3, $4, $5) returning id",
             conversation_id, reply.content, reply.kind, reply.category, meta,
         )
+        if reply.trace.get("sorted_by") == "upload":
+            await self._name_after_resume(conversation_id)
         return _message(await self._pool.fetchrow(MESSAGES + "where m.id = $1", id))
+
+    async def _name_after_resume(self, conversation_id: UUID) -> bool:
+        """Only if the chat has no better name yet, and the job board answered."""
+        row = await self._pool.fetchrow(
+            "select m.meta -> 'jobs' as jobs, p.profile -> 'skills' as skills from messages m "
+            "join resume_profiles p on p.conversation_id = m.conversation_id where m.conversation_id = $1 and m.kind = 'jobs' "
+            "and m.meta #>> '{trace,sorted_by}' = 'upload' and m.meta #>> '{trace,answered_by}' <> 'fixed_reply' "
+            "order by m.created_at limit 1", conversation_id,
+        )
+        if row:
+            await self._pool.execute("update conversations set title = $2 where id = $1 and title = $3",
+                                     conversation_id, resume_title(row["jobs"] or [], row["skills"] or []), UPLOADED)
+        return row is not None
+
+    async def name_old_chats(self) -> None:
+        """Chats from before 1 Jan 2027 were all called "Uploaded a resume"."""
+        for r in await self._pool.fetch("select id from conversations where title = $1", UPLOADED):
+            if not await self._name_after_resume(r["id"]):
+                asked = await self._pool.fetchval(
+                    "select content from messages where conversation_id = $1 and role = 'user' and content <> $2 order by created_at limit 1", r["id"], UPLOADED,
+                )
+                if asked:
+                    await self._pool.execute("update conversations set title = $2 where id = $1", r["id"], short(asked))

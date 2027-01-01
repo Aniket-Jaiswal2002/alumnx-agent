@@ -132,5 +132,5 @@ async def test_each_step_says_when_it_started_and_a_source_carries_its_quote(app
     assert reply["sources"][0]["quote"] == "limited to 5 leaders per cohort"
     await client.post("/api/dashboard/login", json={"passcode": "open"})
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
-    starts = [s["start_ms"] for s in m["steps"]]
+    starts = [s["start_ms"] for s in m["steps"] if s["type"] != "work"]
     assert starts == sorted(starts) and starts[0] >= 0

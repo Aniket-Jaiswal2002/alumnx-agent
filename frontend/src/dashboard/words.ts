@@ -22,7 +22,13 @@ export const CHECKS: Record<string, string> = {
 export const ROUTES: Record<string, string> = {
   kb: 'Knowledge base question', jobs: 'Job search', small_talk: 'Small talk', off_topic: 'Off topic',
 }
-export const STAGES: Record<string, string> = { classify: 'Sort the message', embed: 'Embed the question', answer: 'Write the answer', resume_extract: 'Read the resume', rerank: 'Rank the jobs' }
+export const STAGES: Record<string, string> = { classify: 'Sort and rewrite the message', embed: 'Embed the question', answer: 'Write the answer', resume_extract: 'Read the resume', rerank: 'Rank the jobs',
+  job_board: 'Search Alumnx Jobs (MCP)', kb_search: 'Search the knowledge base', check: 'Check the quote', between: 'Between steps',
+}
+export const WORK: Record<string, string> = {
+  job_board: 'All searches over one connection', kb_search: 'Vector and keyword search in Postgres', check: 'Is it word for word in the cited section?',
+  between: 'Limit checks, saving and logging',
+}
 export const CATEGORIES: Record<string, string> = {
   programs_fees: 'Programs and fees', schedule_curriculum: 'Schedule and curriculum', founder_company: 'Founder and company', career_advice: 'Career advice',
   success_stories: 'Success stories', talent_hunt: 'Talent hunt', jobs: 'Jobs', other: 'Other',
@@ -40,7 +46,7 @@ export const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 export const model = (name: string) => name.replace('openai/', '')
 // "gemini" is a key used until 31 Dec 2026. Older messages still show it.
-const KEYS: Record<string, string> = { alumnx: 'Alumnx key', gemini: 'own Gemini key', groq: 'Groq key' }
+const KEYS: Record<string, string> = { alumnx: 'Alumnx key', gemini: 'own Gemini key, retired 31 Dec', groq: 'Groq key' }
 /** The model and whose key paid for it. */
 export const source = (name: string, provider?: string | null) => model(name) + (provider && KEYS[provider] ? ` (${KEYS[provider]})` : '')
 

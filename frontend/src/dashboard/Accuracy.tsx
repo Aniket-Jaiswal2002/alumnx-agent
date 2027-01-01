@@ -1,5 +1,6 @@
 import { getEvals, type EvalRun } from '../api'
-import { Badge, Columns, Loaded, useLoad } from './parts'
+import History from './History'
+import { Badge, Loaded, useLoad } from './parts'
 import { CHECKS, OUTCOMES, count, model, say, seconds, usd, when } from './words'
 
 const NAMES: Record<string, string> = { kb: 'Dev set (used for tuning)', kb_held_out: 'Held-out set (never tuned on)', jobs: 'Job match test' }
@@ -40,7 +41,7 @@ function HeldOutRuns({ runs }: { runs: EvalRun[] }) {
   )
 }
 
-function Kind({ runs }: { runs: EvalRun[] }) {
+function Kind({ runs, heldOutRuns }: { runs: EvalRun[]; heldOutRuns: EvalRun[] }) {
   const [latest] = runs
   const failed = latest.results?.filter((r) => r.outcome !== 'passed') ?? []
   const heldOut = latest.kind === 'kb_held_out'
@@ -69,9 +70,7 @@ function Kind({ runs }: { runs: EvalRun[] }) {
       {!heldOut && <section className="card">
         <h2>Score history</h2>
         <p className="note">Every run on record, oldest first, as a share of the questions it had. {jobs ? 'A new version is deployed only if every case passes.' : 'A new version is deployed only if its test scored at least 31 of 33 with no unsupported answers.'}</p>
-        <Columns name={jobs ? 'Score of each job match run' : 'Score of each run'} max={100} data={[...runs].reverse().map((r) => ({
-          key: r.id, value: (100 * r.passed) / r.total, cap: String(r.passed), label: when(r.at).replace(',', ''), tip: `${when(r.at)}: ${r.passed} of ${r.total}, ${r.unsupported} unsupported`,
-        }))} />
+        <History name={jobs ? 'Score of each job match run' : 'Score of each run'} runs={jobs ? runs : [...runs, ...heldOutRuns]} />
         <details><summary>All runs as a table</summary>
           <div className="scroll"><table>
             <thead><tr><th>Date (IST)</th><th>Score</th><th>Unsupported</th><th>Typical time</th><th>Cost</th><th>Model</th></tr></thead>
@@ -97,7 +96,7 @@ export default function Accuracy({ onSignedOut }: { onSignedOut: () => void }) {
           <>
             <p className="scores">{scores.join(' ')}</p>
             <Designs runs={runs} />
-            {kinds.map((k) => <Kind key={k} runs={runs.filter((r) => r.kind === k)} />)}
+            {kinds.map((k) => <Kind key={k} runs={runs.filter((r) => r.kind === k)} heldOutRuns={runs.filter((r) => r.kind === 'kb_held_out')} />)}
           </>
         )
       }}

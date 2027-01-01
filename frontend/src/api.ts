@@ -90,10 +90,12 @@ export type Step =
       type: 'call'; start_ms?: number; stage: string; provider?: string; model: string; status: string; error: string | null; ms: number | null
       input_tokens: number; cached_tokens: number; output_tokens: number; cost_usd: number
     }
+  | { type: 'work'; stage: string; start_ms: number; ms: number; ok: boolean; about?: boolean; parts?: [number, number][] }
   | { type: 'switch'; start_ms?: number; stage: string; from_provider?: string | null; from_model: string; to_provider?: string | null; to_model: string | null; reason: string }
 export type Check = { result: 'passed' | 'blocked' | 'declined'; reason: string; quote: string; section_ids: string[]; draft: string | null }
 export type Budget = {
   budget_usd: number; spent_usd: number; left_usd: number; stop_at_usd: number; stopped: boolean; source: string; checked_at: string | null
+  app_usd: number; tests_usd: number | null; eval_runs: number; eval_runs_usd: number
 }
 export type JobSearch = { keywords: string[]; found: number; ranked: boolean; shown: number; partial?: number; used_resume: boolean }
 export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null }[] }

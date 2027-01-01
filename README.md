@@ -35,7 +35,7 @@ Runs entirely on the organiser's Gemini key (≈₹0.09 per question); my own sp
 - **What is stripped:** emails, phone numbers, links and postal addresses, from resumes and typed messages alike. This happens at the one place every model call passes through, so no step can skip it. `backend/tests/test_alumnx_key.py` checks it against a stand-in server, and `backend/tests/test_job_requests.py` checks what the job board is sent, with 43 ways of typing a phone number or email.
 - **What is not:** names, employers and work history stay, and a contact detail written in an unusual way can be missed. The organisers can read what that key is sent, and the upload box says so.
 
-The app stops using the Alumnx key at 90% of its monthly budget, so it doesn't fail in the middle of a chat. The dashboard shows what is left, and each trace shows which key answered.
+The app stops using the Alumnx key at 90% of its monthly budget, so it doesn't fail in the middle of a chat. The dashboard shows what is left and how much went to the app and to eval runs, and each trace shows which key answered.
 
 ### Why search instead of the whole knowledge base
 
@@ -60,7 +60,7 @@ Custom observability instead of Langfuse: keeps resumes and chats in our own dat
 Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) shows it:
 
 - **Health:** questions today, total cost and cost per day, average reply time, blocked answers, fallbacks, timeouts, busy replies and the Alumnx key's budget. Each problem count opens the conversations behind it.
-- **Conversations:** conversation, then message, then trace: route, model, what the search found, any fallback and why, the source check's result and why, the cited section, and a timeline of each model call with its start, length, tokens, cost and key. An answer the check blocked is kept in the trace, but the user never sees it.
+- **Conversations:** conversation, then message, then trace: route, model, what the search found, any fallback and why, the source check's result and why, the cited section, and a timeline of every step: each model call with its tokens, cost and key, the knowledge base or job board (MCP) search, the quote check, and the time between steps. The steps add up to the reply time. An answer the check blocked is kept in the trace, but the user never sees it.
 - **Satisfaction**, on the Health tab, in two charts that are never added together:
   - **Human provided:** the Happy, Neutral or Not happy button under each reply. Pressing it again takes it back.
   - **AI evaluated:** for chats where nobody pressed a button, a model judges the whole chat and gives a one-line reason. It has its own table and its own cost line. If the person rates a reply later, the AI's guess leaves the counts.

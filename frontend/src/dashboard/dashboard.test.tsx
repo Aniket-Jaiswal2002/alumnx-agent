@@ -35,11 +35,11 @@ const RUN = { id: 'r2', kind: 'kb', per_query: { input: 1500, cached: 0, output:
 const EVALS = { runs: [
   { ...RUN, results: [{ id: 'a', type: 'answerable', question: 'What is week 4?', outcome: 'refused', problem: 'Refused, although the answer is there', answer: 'x', cited: [], check: TRACE.check }, { id: 'b', outcome: 'passed', question: 'Fine?' }] },
   { ...RUN, id: 'f1', kind: 'kb_full', passed: 28, searched: 0, per_query: { input: 7000, cached: 0, output: 300, cost: 0.0022 }, results: [] },
-  { ...RUN, id: 'r1', passed: 26, unsupported: 1 },
-  { ...RUN, id: 'h1', kind: 'kb_held_out', searched: null, total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
+  { ...RUN, id: 'r1', at: '2026-12-29T10:00:00Z', passed: 26, unsupported: 1 },
+  { ...RUN, id: 'h1', at: '2026-12-30T11:00:00Z', kind: 'kb_held_out', searched: null, total: 15, passed: 14, results: [{ id: 'z', type: 'tricky', question: 'Is it ₹999?', outcome: 'refused', problem: 'Refused', answer: 'x', cited: [], check: TRACE.check }] },
 ] }
 
-const BUDGET = { budget_usd: 0.55, spent_usd: 0.11, left_usd: 0.44, stop_at_usd: 0.495, stopped: false, source: 'the Alumnx usage page', checked_at: CHAT.last }
+const BUDGET = { budget_usd: 0.55, spent_usd: 0.11, left_usd: 0.44, stop_at_usd: 0.495, stopped: false, source: 'the Alumnx usage page', checked_at: CHAT.last, app_usd: 0.03, tests_usd: 0.08 as number | null, eval_runs: 2, eval_runs_usd: 0.05 }
 let signedIn: boolean
 let budget: typeof BUDGET | null
 beforeEach(() => {
@@ -78,8 +78,8 @@ test('health shows cost, reply time, problems and the latest score at once', asy
   expect(totals).toHaveTextContent('$0.0160')
   expect(totals).toHaveTextContent('4.2 s')
   expect(totals).toHaveTextContent('Questions today2')
-  expect(totals).toHaveTextContent('Satisfaction75%')
-  expect(totals).toHaveTextContent('3 of 4 ratings from people were happy')
+  expect(totals).toHaveTextContent('SatisfactionNot enough ratings yet (4)')
+  expect(totals).not.toHaveTextContent('75%')
   const accuracy = await screen.findByRole('button', { name: /Accuracy tests/ })
   expect(accuracy).toHaveTextContent('Dev set 29 of 30')
   expect(accuracy).toHaveTextContent('Held-out set 14 of 15')
@@ -130,7 +130,7 @@ test('accuracy shows the latest score, the failed questions and the history', as
   expect(screen.getByText(/Asked once, before the switch to search/)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'What is week 4?' })).toBeInTheDocument()
   expect(screen.queryByText('Fine?')).not.toBeInTheDocument()
-  expect(within(screen.getByRole('list', { name: 'Score of each run' })).getAllByRole('listitem').map((l) => l.querySelector('.cap')?.textContent)).toEqual(['26', '29'])
+  expect(within(screen.getByRole('list', { name: 'Score of each run, oldest first' })).getAllByRole('listitem').map((l) => l.querySelector('.cap')?.textContent)).toEqual(['26/30', '29/30', '14/15'])
 })
 
 test('a trace lists what the search found and how', async () => {
@@ -167,8 +167,8 @@ test('health keeps what people said apart from what the AI judged', async () => 
   const human = await screen.findByRole('region', { name: 'Human provided' })
   const ai = screen.getByRole('region', { name: 'AI evaluated' })
   const row = (box: HTMLElement, name: string) => within(box).getByRole('listitem', { name })
-  expect(row(human, 'Happy: 3 of 4 ratings, 75%')).toBeInTheDocument()
-  expect(row(human, 'Not happy: 0 of 4 ratings, 0%')).toBeInTheDocument()
+  expect(row(human, 'Happy: 3 of 4 ratings')).toBeInTheDocument()
+  expect(row(human, 'Not happy: 0 of 4 ratings')).toBeInTheDocument()
   expect(row(ai, 'Neutral: 4 of 7 chats, 57%')).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Question categories' })).getByRole('listitem', { name: 'Programs and fees: 5 of 7 questions, 71%' })).toBeInTheDocument()
 })
@@ -209,7 +209,7 @@ test('health says when nobody has rated a reply yet', async () => {
   const before = SUMMARY.human_feedback
   SUMMARY.human_feedback = { happy: 0, neutral: 0, not_happy: 0 }
   render(<DashboardPage />)
-  expect(await screen.findByRole('region', { name: 'Totals' })).toHaveTextContent('Satisfaction–no ratings from people yet')
+  expect(await screen.findByRole('region', { name: 'Totals' })).toHaveTextContent('SatisfactionNot enough ratings yet (0)')
   SUMMARY.human_feedback = before
 })
 
@@ -240,4 +240,60 @@ test('charts start at the first day with data and keep the quiet days after it',
   expect(days.map((d) => d.day)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
   expect(fillDays([], 2, (day) => ({ day })).map((d) => d.day)).toEqual(['2027-01-01', '2027-01-02'])
   vi.useRealTimers()
+})
+
+test('satisfaction is a percentage once five people have rated', async () => {
+  const before = SUMMARY.human_feedback
+  SUMMARY.human_feedback = { happy: 4, neutral: 1, not_happy: 0 }
+  render(<DashboardPage />)
+  expect(await screen.findByRole('region', { name: 'Totals' })).toHaveTextContent('Satisfaction80%4 of 5 ratings from people were happy')
+  SUMMARY.human_feedback = before
+})
+
+test('the budget card says where the money went, and its parts add up', async () => {
+  const { unmount } = render(<DashboardPage />)
+  const card = await screen.findByRole('region', { name: 'Alumnx key budget' })
+  for (const text of [/App usage.*app\$0\.0300/, /Eval runs and trials.*2 recorded eval runs cost \$0\.0500, the rest is trial runs\$0\.0800/, 'Used this month$0.1100']) expect(card).toHaveTextContent(text)
+  unmount()
+  budget = { ...BUDGET, tests_usd: null }
+  render(<DashboardPage />)
+  expect(await screen.findByText(/usage page did not answer/)).toBeInTheDocument()
+})
+
+test('a key that is no longer used is labelled as retired', async () => {
+  const before = SUMMARY.stages
+  SUMMARY.stages = [{ ...before[0], provider: 'gemini', model: 'gemini-3.1-flash-lite' }]
+  render(<DashboardPage />)
+  expect(await screen.findByText('gemini-3.1-flash-lite (own Gemini key, retired 31 Dec)')).toBeInTheDocument()
+  SUMMARY.stages = before
+})
+
+test('the history tells dev and held-out runs apart and has a scale', async () => {
+  location.hash = '#accuracy'
+  render(<DashboardPage />)
+  const bars = within(await screen.findByRole('list', { name: 'Score of each run, oldest first' })).getAllByRole('listitem')
+  expect(bars.map((b) => b.className)).toEqual(['', '', 'held-out'])
+  expect(bars[2]).toHaveAccessibleName(/^Held-out set, 30 Dec.*14 of 15, 0 unsupported$/)
+  const card = bars[0].closest('section')!
+  for (const text of ['Dev set', 'Held-out set', '100%', '50%', '0%']) expect(within(card).getAllByText(text).length).toBeGreaterThan(0)
+})
+
+test('a trace shows our own work between the model calls', async () => {
+  const before = TRACE.steps
+  const call = { ...before[2], start_ms: 0, ms: 1600 }
+  Object.assign(TRACE, { ms: 8400, steps: [
+    { ...call, stage: 'resume_extract' },
+    { type: 'work', stage: 'job_board', start_ms: 1700, ms: 4400, ok: true },
+    { ...call, stage: 'rerank', start_ms: 6200, ms: 2100 },
+    { type: 'work', stage: 'between', start_ms: 1600, ms: 300, ok: true, parts: [[1600, 100], [6100, 100], [8300, 100]] },
+  ] })
+  location.hash = '#conversations//c1'
+  render(<DashboardPage />)
+  const [, board, , between, sum] = within(await screen.findByRole('list', { name: 'Timeline' })).getAllByRole('listitem')
+  expect(board).toHaveTextContent('Search Alumnx Jobs (MCP)')
+  expect(board).toHaveTextContent('4.4 s')
+  expect(board.querySelector<HTMLElement>('.track i')!.style.width).toBe('52.4%')
+  expect(between.querySelectorAll('.track i')).toHaveLength(3)
+  expect(sum).toHaveTextContent(/^All steps.*8\.4 s\$0\.0020$/)
+  Object.assign(TRACE, { ms: 3100, steps: before })
 })

@@ -317,7 +317,7 @@ async def test_the_dashboard_explains_a_job_reply(app, client, make):
     await client.post("/api/dashboard/login", json={"passcode": "open"})
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
     assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "partial": 0, "used_resume": True, "ask": {"topic": "", "places": [], "mode": ""}}
-    assert [s["stage"] for s in m["steps"]] == ["resume_extract", "rerank"]
+    assert [s["stage"] for s in m["steps"] if s["type"] == "call"] == ["resume_extract", "rerank"]
 
 
 @pytest.mark.parametrize("text, skill, found", [

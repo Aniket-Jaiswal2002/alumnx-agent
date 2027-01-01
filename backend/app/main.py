@@ -16,6 +16,7 @@ from .kb import load_sections
 from .retrieval import Retriever, sync_chunks
 from .sentiment import Sentiment
 from .services import build_llm
+from .stages import Timed
 from .store import Store
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,11 +32,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await sync_runs(pool)
         await sync_chunks(pool)
         app.state.pool, app.state.store = pool, Store(pool)
+        await app.state.store.name_old_chats()
         llm = build_llm(settings, pool)
         app.state.budget = llm.budget
         url = settings.alumnx_mcp_url
-        app.state.jobs = Jobs(llm, JobsClient(url), app.state.store) if url else None
-        app.state.chat = Chat(llm, load_sections(), Retriever(pool, llm), app.state.jobs)
+        app.state.jobs = Jobs(llm, Timed(JobsClient(url), "job_board"), app.state.store) if url else None
+        app.state.chat = Chat(llm, load_sections(), Timed(Retriever(pool, llm), "kb_search"), app.state.jobs)
         app.state.sentiment = Sentiment(pool, llm)
         yield
         await app.state.sentiment.stop()

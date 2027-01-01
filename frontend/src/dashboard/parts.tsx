@@ -63,15 +63,15 @@ export function Columns({ data, max, name }: { data: Column[]; max?: number; nam
 }
 
 /** Named rows with a bar each. The count and share are always written out, so nothing depends on colour or length. */
-export function Bars({ rows, unit }: { rows: { name: string; value: number }[]; unit: string }) {
+export function Bars({ rows, unit, shares = true }: { rows: { name: string; value: number }[]; unit: string; shares?: boolean }) {
   const total = rows.reduce((sum, r) => sum + r.value, 0)
   return (
     <ul className="bars">
       {rows.map((r) => {
         const share = total ? Math.round((r.value / total) * 100) : 0
         return (
-          <li key={r.name} aria-label={`${r.name}: ${r.value} of ${total} ${unit}, ${share}%`}>
-            <span>{r.name}</span><span className="track"><i style={{ width: `${share}%` }} /></span><b>{r.value}</b><small>{share}%</small>
+          <li key={r.name} aria-label={`${r.name}: ${r.value} of ${total} ${unit}${shares ? `, ${share}%` : ''}`}>
+            <span>{r.name}</span><span className="track"><i style={{ width: `${share}%` }} /></span><b>{r.value}</b><small>{shares && `${share}%`}</small>
           </li>
         )
       })}

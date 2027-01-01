@@ -11,6 +11,7 @@ const PROBLEMS: { key: Problem; label: string; help: string }[] = [
 ]
 
 const moods = (m: Mood) => (['happy', 'neutral', 'not_happy'] as const).map((k) => ({ name: MOODS[k], value: m[k] }))
+const ENOUGH = 5 // fewer ratings than this say too little for a percentage
 const size = (m: Mood) => m.happy + m.neutral + m.not_happy
 const TESTS = [{ kind: 'kb', name: 'Dev set' }, { kind: 'kb_held_out', name: 'Held-out set' }, { kind: 'jobs', name: 'Job matching' }]
 
@@ -27,6 +28,13 @@ function KeyBudget({ budget: b }: { budget: Budget }) {
         {b.stopped ? 'Stopped: Groq answers until the budget resets on the 1st.' : `${used}% used. Stops at ${usd(b.stop_at_usd)}, so it never runs out in the middle of a chat.`}
         {' '}From {b.source}{b.checked_at && `, ${when(b.checked_at)} IST`}.
       </p>
+      <h3>Where it went this month</h3>
+      <ul className="spent">
+        <li><span>App usage<small>Every chat, resume and AI-evaluated chat on this app</small></span><b>{usd(b.app_usd)}</b></li>
+        <li><span>Eval runs and trials<small>{b.tests_usd === null ? 'Not known: the usage page did not answer'
+          : `Run outside the app. ${b.eval_runs} recorded eval runs cost ${usd(b.eval_runs_usd)}${b.tests_usd > b.eval_runs_usd + 0.00005 ? ', the rest is trial runs' : ''}`}</small></span><b>{usd(b.tests_usd)}</b></li>
+        <li className="sum"><span>Used this month</span><b>{usd(b.spent_usd)}</b></li>
+      </ul>
     </section>
   )
 }
@@ -45,9 +53,9 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
           <section className="tiles kpis" aria-label="Totals">
             <div className="tile"><span>Questions today</span><strong>{count(s.today.messages)}</strong><small>{count(t.messages)} in this period, in {count(t.conversations)} chats</small></div>
             <div className="tile"><span>Average reply time</span><strong>{seconds(t.avg_ms)}</strong><small>from question to reply</small></div>
-            <div className="tile"><span>Total cost</span><strong>{usd(t.cost_usd)}</strong><small>estimated, {usd(t.messages ? t.cost_usd / t.messages : 0)} a question</small></div>
-            <div className="tile human"><span>Satisfaction</span><strong>{rated ? `${Math.round((s.human_feedback.happy / rated) * 100)}%` : '–'}</strong>
-              <small>{rated ? `${s.human_feedback.happy} of ${rated} ratings from people were happy` : 'no ratings from people yet'}</small></div>
+            <div className="tile"><span>App cost</span><strong>{usd(t.cost_usd)}</strong><small>{usd(t.messages ? t.cost_usd / t.messages : 0)} a question, all keys, in this period. Eval runs are in the budget card</small></div>
+            <div className="tile human"><span>Satisfaction</span>{rated < ENOUGH ? <strong className="small">Not enough ratings yet ({rated})</strong>
+              : <><strong>{Math.round((s.human_feedback.happy / rated) * 100)}%</strong><small>{s.human_feedback.happy} of {rated} ratings from people were happy</small></>}</div>
           </section>
           <button className="card accuracy" onClick={onAccuracy}>
             <b>Accuracy tests</b>
@@ -68,7 +76,7 @@ export default function Health({ days, onProblem, onAccuracy, onSignedOut }: Pro
             <section className="card human" aria-labelledby="human">
               <h2 id="human">Human provided</h2>
               <p className="note">What people pressed under a reply.</p>
-              {rated > 0 ? <Bars rows={moods(s.human_feedback)} unit="ratings" /> : <p>Nobody has rated a reply in this period.</p>}
+              {rated > 0 ? <Bars rows={moods(s.human_feedback)} unit="ratings" shares={rated >= ENOUGH} /> : <p>Nobody has rated a reply in this period.</p>}
             </section>
             <section className="card ai" aria-labelledby="ai">
               <h2 id="ai">AI evaluated</h2>

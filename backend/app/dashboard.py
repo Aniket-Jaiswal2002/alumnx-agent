@@ -3,12 +3,15 @@ import hashlib
 import hmac
 import time
 from collections import defaultdict
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel
+
+from .llm.quota import ALUMNX
 
 COOKIE, SESSION_SECONDS = "dash", 12 * 3600
 WINDOW_SECONDS, TRIES_EACH, TRIES_ALL = 600, 5, 200
@@ -166,6 +169,41 @@ async def conversations(request: Request, days: Window, only: Problem = ""):
     return [dict(r) | {"id": str(r["id"]), "last": r["last"].isoformat()} for r in rows]
 
 
+def full_steps(steps: list[dict], stages: list[dict] | None, total: int | None, route: str | None) -> list[dict]:
+    """The model calls, plus everything between them, so the times add up to the whole reply.
+
+    stages is None for messages from before 1 Jan 2027. Their search is worked out from the gap it left."""
+    if total is None:
+        return steps
+    calls = sorted((s for s in steps if s["type"] == "call"), key=lambda s: s["start_ms"])
+    spans = [(c["start_ms"], c["start_ms"] + (c["ms"] or 0)) for c in calls]
+
+    def work(stage: str, start: int, end: int, **more) -> dict:
+        return {"type": "work", "stage": stage, "start_ms": start, "ms": end - start, "ok": True} | more
+
+    extra = []
+    for s in stages or []:
+        start, end = s["start_ms"], s["start_ms"] + s["ms"]
+        start = max([start, *(e for c, (b, e) in zip(calls, spans) if c["stage"] == "embed" and start <= b and e <= end)])  # shown on its own
+        extra.append(work(s["stage"], start, end, ok=s["ok"]))
+    if stages is None:
+        before, name = ("rerank", "job_board") if route == "jobs" else ("answer", "kb_search")
+        first = next((i for i, c in enumerate(calls) if c["stage"] == before), 0)
+        if first and spans[first][0] > spans[first - 1][1]:
+            extra.append(work(name, spans[first - 1][1], spans[first][0], about=True))
+    if calls and calls[-1]["stage"] == "answer" and calls[-1]["status"] == "ok":
+        extra.append(work("check", spans[-1][1], max(total, spans[-1][1])))  # it takes about a millisecond, plus logging the call
+
+    gaps, reached = [], 0
+    for start, end in sorted([*spans, *((e["start_ms"], e["start_ms"] + e["ms"]) for e in extra), (total, total)]):
+        if start > reached:
+            gaps.append([reached, start - reached])
+        reached = max(reached, end)
+    if gaps:
+        extra.append(work("between", gaps[0][0], gaps[0][0] + sum(ms for _, ms in gaps), parts=gaps))
+    return sorted([*steps, *extra], key=lambda s: (s["stage"] == "between", s["start_ms"]))
+
+
 @router.get("/conversations/{conversation_id}")
 async def conversation(request: Request, conversation_id: UUID):
     pool = request.app.state.pool
@@ -191,17 +229,18 @@ async def conversation(request: Request, conversation_id: UUID):
     messages = []
     for t in turns:
         trace = t["meta"].get("trace", {})
+        began = datetime.fromisoformat(trace["started_at"]) if "started_at" in trace else t["asked_at"]
         messages.append({
             "id": str(t["id"]), "at": t["created_at"].isoformat(), "question": t["question"], "reply": t["reply"],
             "kind": t["kind"], "category": t["category"], "feedback": given.get(t["id"]), "sources": t["meta"].get("sources", []),
             "route": trace.get("route"), "sorted_by": trace.get("sorted_by"), "answered_by": trace.get("answered_by"),
             "check": trace.get("check"), "search": trace.get("search"), "jobs": trace.get("jobs"), "ms": t["ms"], "tokens": t["tokens"], "cost_usd": t["cost_usd"],
             "blocked": t["blocked"], "fallbacks": t["fallbacks"], "timeouts": t["timeouts"], "busy": t["busy"],
-            "steps": [
+            "steps": full_steps([
                 {k: v for k, v in s.items() if k not in ("message_id", "created_at")}
-                | {"start_ms": max(0, int((s["created_at"] - t["asked_at"]).total_seconds() * 1000))}
+                | {"start_ms": max(0, int((s["created_at"] - began).total_seconds() * 1000))}
                 for s in sorted(steps[t["question_id"]], key=lambda s: s["created_at"])
-            ],
+            ], trace.get("stages"), t["ms"], trace.get("route")),
         })
     return {"id": str(conversation_id), "title": title, "messages": messages,
             "ai_sentiment": dict(guess) | {"counted": not given} if guess else None}
@@ -209,24 +248,39 @@ async def conversation(request: Request, conversation_id: UUID):
 
 @router.get("/budget")
 async def budget(request: Request):
-    """What is left on the organiser's key, or null if that key is not set."""
+    """What is left on the organiser's key and where the rest went, or null if that key is not set.
+
+    The usage page gives one total. The app logs its own calls, so what remains was spent outside it: eval runs and trials."""
     found = request.app.state.budget
-    return await found.status() if found else None
+    if not found:
+        return None
+    status, pool = await found.status(), request.app.state.pool
+    month = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    ours = await pool.fetchval("select coalesce(sum(cost_usd), 0)::float from llm_calls where provider = $1 and created_at >= $2", ALUMNX, month)
+    runs = await pool.fetchrow("select count(*) as n, coalesce(sum((results ->> 'cost_usd')::float), 0) as cost from eval_runs where created_at >= $1", month)
+    app = min(ours, status["spent_usd"])
+    return status | {
+        "app_usd": app, "tests_usd": None if status["source"] == "our own log" else status["spent_usd"] - app,
+        "eval_runs": runs["n"], "eval_runs_usd": runs["cost"],
+    }
 
 
 @router.get("/evals")
 async def evals(request: Request):
     """Every run, newest first. Only the newest of each kind carries its questions."""
-    rows = await request.app.state.pool.fetch("select * from eval_runs order by created_at desc limit 50")
-    runs, seen = [], set()
+    rows = await request.app.state.pool.fetch(
+        "select id, kind, model, total, passed, created_at, results - 'results' as details, "
+        "case when row_number() over (partition by kind order by created_at desc) = 1 then results -> 'results' end as questions "
+        "from eval_runs order by created_at desc"
+    )
+    runs = []
     for r in rows:
-        details = r["results"]
+        details = r["details"]
         run = {
             "id": str(r["id"]), "kind": r["kind"], "model": r["model"], "total": r["total"], "passed": r["passed"],
             "at": r["created_at"].isoformat(),
         } | {k: details.get(k) for k in ("unsupported", "asked_again", "median_ms", "cost_usd", "per_query", "searched", "section_hits", "fact_hits")}
-        if r["kind"] not in seen:
-            seen.add(r["kind"])
-            run["results"] = details["results"]
+        if r["questions"] is not None:
+            run["results"] = r["questions"]
         runs.append(run)
     return {"runs": runs}

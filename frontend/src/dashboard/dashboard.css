@@ -1,5 +1,5 @@
-.dash { --human: #0b7d62; --ai: #7a4fd0; --series: #257de0; --good: #006b45; --warn: #8a5300; min-height: 100%; background: var(--field); }
-@media (prefers-color-scheme: dark) { .dash { --human: #0fa17e; --ai: #9887ef; --series: #338ced; --good: #4cc38a; --warn: #f0b45a; background: #0b141a; } }
+.dash { --human: #0b7d62; --ai: #7a4fd0; --series: #257de0; --alt: #c2571a; --good: #006b45; --warn: #8a5300; min-height: 100%; background: var(--field); }
+@media (prefers-color-scheme: dark) { .dash { --human: #0fa17e; --ai: #9887ef; --series: #338ced; --alt: #d9692b; --good: #4cc38a; --warn: #f0b45a; background: #0b141a; } }
 .dash header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 24px; background: var(--bar); color: var(--on-bar); }
 .dash header h1 { font-size: 17px; font-weight: 600; }
 .dash nav { display: flex; gap: 4px; margin-right: auto; }
@@ -81,19 +81,49 @@ i.not_happy { background: repeating-linear-gradient(45deg, var(--series) 0 2px, 
 .side i { display: block; min-height: 4px; }
 .side i:first-of-type { border-radius: 4px 4px 0 0; }
 
-.timeline { display: grid; gap: 2px; margin: 14px 0 0; padding: 0; list-style: none; }
-.timeline li { display: grid; grid-template-columns: minmax(190px, 260px) minmax(0, 1fr) 54px 66px; gap: 4px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+/* The trace card can be narrow on a wide screen, so its layout follows its own width. */
+.steps { container-type: inline-size; margin: 14px 0 16px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; background: var(--series); vertical-align: -1px; }
+.key i.work, .key i.held-out { background: var(--alt); } .key i.between { background: var(--muted); }
+.timeline { display: grid; margin: 4px 0 0; padding: 0; list-style: none; }
+.timeline li { display: grid; grid-template-columns: minmax(0, 1fr) auto 66px; gap: 5px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .timeline b { margin-right: 8px; font-weight: 600; }
 .timeline small { display: block; color: var(--muted); font-size: 13px; }
-.timeline .track { position: relative; height: 18px; border-radius: 4px; background: var(--field); }
-.timeline .track i { position: absolute; top: 0; min-width: 3px; height: 100%; border-radius: 4px; background: var(--series); }
+.timeline .track { position: relative; grid-row: 2; grid-column: 1 / -1; height: 16px; border-radius: 4px; background: var(--field); overflow: hidden; }
+.timeline .track i { position: absolute; top: 0; min-width: 4px; height: 100%; border-radius: 3px; background: var(--series); }
+.timeline .work .track i { background: var(--alt); } .timeline .between .track i { background: var(--muted); }
 .timeline .failed-step .track i { background: var(--bad); }
-.timeline .switch .track { grid-column: 2; background: none; }
-.timeline .switch .track i { top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 2px; background: var(--warn); rotate: 45deg; }
-.timeline .switch b { color: var(--warn); }
-.timeline .took, .timeline .cost { text-align: right; }
+.timeline .switch .track { height: 12px; background: none; overflow: visible; }
+.timeline .switch .track i { width: 12px; height: 12px; margin-left: -6px; border-radius: 2px; background: var(--warn); rotate: 45deg; }
+.timeline .switch b { color: var(--warn); } .timeline .switch > div { grid-column: 1 / -1; }
+.timeline .took, .timeline .cost { text-align: right; white-space: nowrap; }
 .timeline .took { font-weight: 600; } .timeline .cost { color: var(--muted); }
-.scale { display: flex; justify-content: space-between; margin: 4px 148px 16px clamp(204px, 274px, 274px); color: var(--muted); font-size: 12px; }
+.timeline .sum { border-bottom: 0; } .timeline .sum .cost { color: inherit; font-weight: 600; }
+.scale { display: flex; justify-content: space-between; grid-row: 2; grid-column: 1 / -1; color: var(--muted); font-size: 12px; white-space: nowrap; }
+@container (min-width: 620px) {
+  .timeline li { grid-template-columns: 230px minmax(0, 1fr) 54px 66px; }
+  .timeline .track, .scale { grid-row: 1; grid-column: 2; }
+  .timeline .switch > div { grid-column: 1; }
+}
+
+.history { display: grid; grid-template-columns: 42px minmax(0, 1fr); margin: 8px 0 10px; }
+.axis { display: flex; flex-direction: column; justify-content: space-between; height: 150px; margin-top: 15px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.plot { overflow-x: auto; }
+.plot ul { display: flex; gap: 4px; width: max-content; min-width: 100%; padding-top: 24px; list-style: none; }
+.plot li { flex: 1; min-width: 38px; max-width: 84px; }
+.plot li > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 134px; margin-right: -4px; border-bottom: 1px solid var(--muted); background: linear-gradient(var(--line), var(--line)) top / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.plot li:last-child > *, .plot li:last-child small { margin-right: 0; }
+.plot .bar { flex: none; width: 24px; border-radius: 4px 4px 0 0; background: var(--series); }
+.plot .held-out .bar { background: var(--alt); }
+.plot .cap { flex: none; margin-bottom: 1px; background: var(--panel); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+.plot small { display: block; min-height: 20px; margin-right: -4px; color: var(--muted); font-size: 12px; text-align: center; white-space: nowrap; }
+
+.budget h3 { margin: 14px 0 4px; font-size: 14px; font-weight: 600; }
+.spent { max-width: 620px; list-style: none; }
+.spent li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.spent small { display: block; color: var(--muted); font-size: 13px; }
+.spent b { font-weight: 600; } .spent .sum { border: 0; font-weight: 600; }
 
 /* Up to 30 days fit without scrolling: thinner columns, and a date under every fifth. */
 .columns.many { gap: 2px; overflow: hidden; }
@@ -152,8 +182,4 @@ i.not_happy { background: repeating-linear-gradient(45deg, var(--series) 0 2px, 
   .bars .track { grid-row: 2; grid-column: 1 / -1; height: 10px; }
   .kpis strong { font-size: 27px; }
   .accuracy .more { margin-left: 0; }
-  .timeline li { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .timeline .track { grid-row: 2; grid-column: 1 / -1 !important; height: 12px; }
-  .timeline .switch .track i { top: 0; }
-  .scale { margin: 4px 0 14px; }
 }

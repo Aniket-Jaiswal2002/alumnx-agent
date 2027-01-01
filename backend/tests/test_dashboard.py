@@ -120,15 +120,16 @@ async def test_a_message_opens_into_its_full_trace(app, client, judge):
     assert m["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quote": "limited to 5 leaders per cohort"}]
     assert (m["check"]["result"], m["check"]["reason"]) == ("passed", "quote_found")
     assert m["search"]["by"] == "keywords only" and "S3.2" in [c["id"] for c in m["search"]["chunks"]]
-    steps = [(s["type"], s["stage"], s.get("model") or s["to_model"], s.get("status") or s["reason"]) for s in m["steps"]]
+    models = [s for s in m["steps"] if s["type"] != "work"]
+    steps = [(s["type"], s["stage"], s.get("model") or s["to_model"], s.get("status") or s["reason"]) for s in models]
     assert steps == [
         ("call", "classify", "gemini-helium", "ok"), ("call", "answer", "gemini-helium", "failed"),
         ("switch", "answer", "openai/gpt-oss-120b", "overloaded"), ("call", "answer", "openai/gpt-oss-120b", "ok"),
     ]
-    last = m["steps"][-1]
+    last = models[-1]
     assert (last["input_tokens"], last["cached_tokens"], last["output_tokens"]) == (7000, 6900, 90) and last["ms"] >= 0
     assert sum(s.get("cost_usd", 0) for s in m["steps"]) == pytest.approx(m["cost_usd"])
-    assert m["steps"][1]["error"] == "overloaded"
+    assert models[1]["error"] == "overloaded"
 
 
 async def test_an_unknown_conversation_is_404(judge):
