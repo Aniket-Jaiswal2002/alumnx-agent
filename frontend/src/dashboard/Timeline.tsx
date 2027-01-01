@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react'
 import type { Step } from '../api'
 import { Badge } from './parts'
 import { REASONS, STAGES, WORK, count, say, seconds, source, usd } from './words'
 
 /** Every part of the reply where it happened: model calls, our own work, and the short gaps between them. Together they make up the total. */
-export default function Timeline({ steps, ms }: { steps: Step[]; ms: number | null }) {
+export default function Timeline({ steps, ms, details = {} }: { steps: Step[]; ms: number | null; details?: Record<string, ReactNode> }) {
   const start = (s: Step) => s.start_ms ?? 0
   const took = (s: Step) => (s.type === 'switch' ? 0 : (s.ms ?? 0))
   const total = Math.max(ms ?? 0, 1, ...steps.map((s) => (s.type === 'work' && s.parts ? 0 : start(s) + took(s))))
@@ -26,6 +27,7 @@ export default function Timeline({ steps, ms }: { steps: Step[]; ms: number | nu
               <small>{s.about ? 'Older message: worked out from the gap between two model calls' : say(WORK, s.stage)}</small></div>
             <span className="track">{(s.parts ?? [[start(s), s.ms]]).map(([from, long]) => <i key={from} style={{ left: at(from), width: at(long) }} />)}</span>
             <span className="took">{seconds(s.ms)}</span><span className="cost">–</span>
+            {details[s.stage] && <div className="detail">{details[s.stage]}</div>}
           </li>
         ) : (
           <li key={i} className={s.status === 'ok' ? '' : 'failed-step'}>

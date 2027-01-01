@@ -1,4 +1,4 @@
-"""Ask the dev set of 33 knowledge base questions through the real chat code, score them and save the run.
+"""Ask the dev set of 37 knowledge base questions through the real chat code, score them and save the run.
 
 Run from the repo root:  .venv/Scripts/python evals/run_kb.py
 With --held-out it asks the 15 held-out questions instead. It ran once per design, on 30 and 31 Dec 2026. One last

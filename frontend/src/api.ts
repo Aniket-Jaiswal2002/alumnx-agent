@@ -1,5 +1,6 @@
-/** quote is missing on replies saved before 1 January, and empty if this section only supports the answer. */
-export type Source = { id: string; title: string; quote?: string }
+/** Replies saved before the evening of 1 January have one quote, or none. */
+export type Source = { id: string; title: string; quotes?: string[]; quote?: string }
+export const quotesOf = (s: Source) => s.quotes ?? (s.quote ? [s.quote] : [])
 export type Job = {
   title: string; company: string; location: string; mode: string; experience: string; url: string
   partial?: boolean // scores 45 to 59, shown apart from the strong ones
@@ -92,13 +93,18 @@ export type Step =
     }
   | { type: 'work'; stage: string; start_ms: number; ms: number; ok: boolean; about?: boolean; parts?: [number, number][] }
   | { type: 'switch'; start_ms?: number; stage: string; from_provider?: string | null; from_model: string; to_provider?: string | null; to_model: string | null; reason: string }
-export type Check = { result: 'passed' | 'blocked' | 'declined'; reason: string; quote: string; section_ids: string[]; draft: string | null }
+export type Quote = { text: string; section_id: string; result: 'passed' | 'failed'; reason: string }
+/** quote and section_ids are from before the evening of 1 January, when a reply had one quote. */
+export type Check = {
+  result: 'passed' | 'blocked' | 'declined'; reason: string; draft: string | null; quotes?: Quote[]; dropped?: string[]; missing?: string[]; retried?: boolean
+  quote?: string; section_ids?: string[]
+}
 export type Budget = {
   budget_usd: number; spent_usd: number; left_usd: number; stop_at_usd: number; stopped: boolean; source: string; checked_at: string | null
   app_usd: number; tests_usd: number | null; eval_runs: number; eval_runs_usd: number
 }
 export type JobSearch = { keywords: string[]; found: number; ranked: boolean; shown: number; partial?: number; used_resume: boolean }
-export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null }[] }
+export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null; similarity?: number | null; score?: number | null }[] }
 export type Trace = Counts & {
   id: string; at: string; question: string; reply: string; kind: string; category: string | null; feedback?: Feedback | null; sources: Source[]
   route: string | null; sorted_by: string | null; answered_by: string | null; check: Check | null; search?: Search | null; jobs?: JobSearch | null

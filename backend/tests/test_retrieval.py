@@ -89,6 +89,9 @@ async def test_meaning_finds_a_chunk_that_shares_no_words(pool):
     found = await retriever(pool, FakeEmbedder(VECTORS[target.id])).search("zzz")
     assert found.hits[0].id == target.id and target in found.chunks and found.by == "vectors and keywords"
     assert len(found.hits) == TOP
+    first = found.hits[0]
+    assert first.similarity == pytest.approx(1, abs=.001)  # its own vector
+    assert [h.score for h in found.hits] == sorted((h.score for h in found.hits), reverse=True) and first.score > 0
 
 
 async def test_keywords_find_an_exact_name(pool):
@@ -156,7 +159,7 @@ async def ask(pool, answer, embedder=None):
 
 
 async def test_the_model_sees_only_the_chunks_that_were_found(pool):
-    answer = KBAnswer(answerable=True, answer="₹25,000.", section_ids=["S3.1"], quote="With Placement Support (₹25,000 incl. GST)")
+    answer = KBAnswer(answerable=True, answer="₹25,000.", quotes=[{"text": "With Placement Support (₹25,000 incl. GST)", "section_id": "S3.1"}], main_question_answered=True)
     reply, provider, llm = await ask(pool, answer)
     prompt = provider.calls[1]["messages"][0]["content"]
     assert reply.kind == "answer" and PLANS.text in prompt
@@ -166,7 +169,7 @@ async def test_the_model_sees_only_the_chunks_that_were_found(pool):
 
 
 async def test_a_real_quote_from_a_chunk_that_was_not_sent_is_blocked(pool):
-    answer = KBAnswer(answerable=True, answer="In Kondapur.", section_ids=["S1"], quote="5th Floor, CS Coworking Spaces, Whitefields, Kondapur")
+    answer = KBAnswer(answerable=True, answer="In Kondapur.", quotes=[{"text": "5th Floor, CS Coworking Spaces, Whitefields, Kondapur", "section_id": "S1"}], main_question_answered=True)
     reply, provider, _ = await ask(pool, answer)
     assert "Coworking" not in provider.calls[1]["messages"][0]["content"]
     assert reply.content == REFUSAL and reply.trace["check"]["result"] == "blocked"

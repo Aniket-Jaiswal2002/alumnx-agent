@@ -18,7 +18,7 @@ from conftest import FakeProvider
 RESUME = "TEST PERSON\ntest.person@example.com | +91 98765 43210 | https://example.com/me\nAddress: Flat 12, Sample Towers, Pune 411001\nBackend engineer, 6 years. Skills: Java, Spring Boot, Kafka.\n" + "Built payment services at a bank in Pune. " * 20
 KB = {"route": "kb", "category": "programs_fees", "search_query": "accelerator fee", "use_resume": False}
 ANSWER = {
-    "answerable": True, "answer": "₹25,000.", "section_ids": ["S3.1"], "quote": "With Placement Support (₹25,000 incl. GST)",
+    "answerable": True, "answer": "₹25,000.", "quotes": [{"text": "With Placement Support (₹25,000 incl. GST)", "section_id": "S3.1"}], "main_question_answered": True,
 }
 
 

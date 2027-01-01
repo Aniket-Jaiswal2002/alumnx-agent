@@ -1,4 +1,4 @@
-import { getTracedChats, getTraces, type Check, type Problem, type Search, type Trace, type TracedConversation } from '../api'
+import { getTracedChats, getTraces, type Check, type Problem, type Quote, type Search, type Trace, type TracedConversation } from '../api'
 import { Badge, Loaded, useLoad } from './parts'
 import Timeline from './Timeline'
 import { CATEGORIES, CHECKS, MOODS, REASONS, ROUTES, count, say, seconds, source, usd, when } from './words'
@@ -30,13 +30,39 @@ function answeredBy(t: Trace) {
 function Found({ search }: { search: Search }) {
   const how = (c: Search['chunks'][number]) => {
     const ranks = [c.vector_rank && `meaning #${c.vector_rank}`, c.keyword_rank && `keywords #${c.keyword_rank}`].filter(Boolean)
-    return ranks.join(', ') || 'opening of the section'
+    if (!ranks.length) return 'opening of the section, added for context'
+    return [c.score != null && `score ${c.score.toFixed(4)}`, c.similarity != null && `${Math.round(c.similarity * 100)}% similar`, ...ranks].filter(Boolean).join(', ')
   }
-  return <>{search.query && `“${search.query}”, `}by {search.by}{search.chunks.map((c) => <div key={c.id}>{c.id} {c.path} ({how(c)})</div>)}</>
+  return (
+    <>
+      <p>{search.query && `“${search.query}”, `}by {search.by}</p>
+      <ol aria-label="Sections found">{search.chunks.map((c) => <li key={c.id}><b>{c.id}</b> {c.path} <small>{how(c)}</small></li>)}</ol>
+    </>
+  )
+}
+
+const quotesIn = (c: Check): Quote[] =>
+  c.quotes ?? (c.quote ? [{ text: c.quote, section_id: c.section_ids?.[0] ?? '', result: c.result === 'blocked' && c.reason !== 'unproven_no' ? 'failed' : 'passed', reason: c.reason }] : [])
+
+function Quotes({ check }: { check: Check }) {
+  return (
+    <>
+      {check.result === 'declined' ? <p>Nothing to check: the model said the knowledge base does not cover this.</p> : (
+        <ol aria-label="Quotes checked">{quotesIn(check).map((q, i) => (
+          <li key={i}><Badge tone={q.result === 'passed' ? 'good' : 'bad'}>{q.result === 'passed' ? 'Passed' : 'Failed'}</Badge> <b>{q.section_id}</b> “{q.text}”{q.result === 'failed' && <small> {say(CHECKS, q.reason)}</small>}</li>
+        ))}</ol>
+      )}
+      {check.retried && <p>The model was asked once to correct its quotes. These are from its second try.</p>}
+      {!!check.missing?.length && <p>In no quote: {check.missing.join(', ')}</p>}
+      {!!check.dropped?.length && check.result === 'passed' && <p>Taken out: {check.dropped.join(' ')}</p>}
+    </>
+  )
 }
 
 export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
   const switched = t.steps.filter((s) => s.type === 'switch' && s.to_model)
+  const details = { kb_search: t.search && <Found search={t.search} />, check: t.check && <Quotes check={t.check} /> }
+  const inSteps = (stage: string) => t.steps.some((s) => s.type === 'work' && s.stage === stage)
   return (
     <details className="card trace" open={open}>
       <summary>
@@ -44,7 +70,7 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <span>{seconds(t.ms)} · {usd(t.cost_usd)}{flags(t).map((f) => <Badge key={f.key} tone={f.key === 'blocked' ? 'bad' : 'warn'}>{f.label}</Badge>)}</span>
       </summary>
       <p className="reply">{t.reply}</p>
-      {t.steps.length > 0 && <Timeline steps={t.steps} ms={t.ms} />}
+      {t.steps.length > 0 && <Timeline steps={t.steps} ms={t.ms} details={details} />}
       <dl>
         <dt>Route</dt><dd>{say(ROUTES, t.route)}{t.sorted_by === 'keywords' && ' (sorted by keywords, no model was free)'}</dd>
         <dt>Category</dt><dd>{say(CATEGORIES, t.category)}</dd>
@@ -55,12 +81,12 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <dd>{switched.length === 0 ? 'None' : switched.map((s, i) => s.type === 'switch' && (
           <div key={i}>{source(s.from_model, s.from_provider)} → {source(s.to_model!, s.to_provider)}: {say(REASONS, s.reason)}</div>
         ))}</dd>
-        {t.search && <><dt>Search</dt><dd><Found search={t.search} /></dd></>}
+        {t.search && !inSteps('kb_search') && <><dt>Search</dt><dd><Found search={t.search} /></dd></>}
         <dt>Source check</dt><dd><CheckResult check={t.check} /></dd>
-        {t.check?.quote && <><dt>Quote</dt><dd>“{t.check.quote}”</dd></>}
-        {t.check?.draft && <><dt>Blocked draft</dt><dd>{t.check.draft} <em>(never shown to the user)</em></dd></>}
+        {t.check && !inSteps('check') && <><dt>Quotes</dt><dd><Quotes check={t.check} /></dd></>}
+        {t.check?.draft && <><dt>{t.check.result === 'passed' ? 'First draft' : 'Blocked draft'}</dt><dd>{t.check.draft} <em>(never shown to the user{t.check.result === 'passed' && ' in full'})</em></dd></>}
         <dt>Cited section</dt>
-        <dd>{t.sources.length ? t.sources.map((s) => `${s.id} ${s.title}`).join(', ') : t.check?.section_ids.length ? `${t.check.section_ids.join(', ')} (not accepted)` : 'None'}</dd>
+        <dd>{t.sources.length ? t.sources.map((s) => `${s.id} ${s.title}`).join(', ') : t.check?.result === 'blocked' && quotesIn(t.check).length ? `${[...new Set(quotesIn(t.check).map((q) => q.section_id))].join(', ')} (not accepted)` : 'None'}</dd>
         <dt>Total</dt><dd>{seconds(t.ms)}, {count(t.tokens)} tokens, {usd(t.cost_usd)} estimated</dd>
       </dl>
     </details>

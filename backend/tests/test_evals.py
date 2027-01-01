@@ -5,7 +5,7 @@ import pytest
 
 from app import evals
 
-from app.chat import Reply
+from app.chat import CONTACT, JOIN, Reply
 from app.evals import ROOT, fingerprint, gate, load_questions, score, sync_runs
 from app.kb import load_sections
 
@@ -16,8 +16,8 @@ FEE = {
 REFUND = FEE | {"type": "unanswerable", "must_include": [], "must_not_include": ["no refund"], "sections": []}
 
 
-def reply(content, sources=("S3",), kind="answer", answered_by="model"):
-    return Reply(kind=kind, content=content, sources=[{"id": s, "title": "x"} for s in sources], trace={"answered_by": answered_by})
+def reply(content, sources=("S3",), kind="answer", answered_by="model", quotes=None):
+    return Reply(kind=kind, content=content, sources=[{"id": s, "title": "x", "quotes": [content] if quotes is None else quotes} for s in sources], trace={"answered_by": answered_by})
 
 
 @pytest.mark.parametrize("question, given, outcome", [
@@ -30,6 +30,11 @@ def reply(content, sources=("S3",), kind="answer", answered_by="model"):
     (FEE | {"must_include": ["18 Jan"]}, reply("It starts on 18 June 2027."), "wrong"),
     (FEE | {"must_include": ["11 AM to 1 PM"]}, reply("From 11:00 AM to 1:00 PM IST"), "passed"),
     (FEE, reply("₹25,000 incl. GST, or free"), "unsupported"),
+    (FEE, reply("₹25,000 incl. GST", quotes=["₹20,060 incl. GST"]), "unsupported"),  # a price nobody can check
+    (FEE | {"must_be_quoted": ["18 Jan"]}, reply("₹25,000 incl. GST", quotes=["₹25,000"]), "wrong"),
+    (FEE | {"contact": False}, reply(f"₹25,000 incl. GST\n\n{CONTACT}"), "wrong"),
+    (FEE | {"next_step": True}, reply("₹25,000 incl. GST"), "wrong"),
+    (FEE | {"next_step": True, "contact": False}, reply(f"₹25,000 incl. GST\n\n{JOIN}"), "passed"),
     (FEE, reply("Not in the knowledge base", [], "refusal"), "refused"),
     (FEE, reply("₹25,000 GST", answered_by="closest_section"), "no_reply"),
     (REFUND, reply("Not in the knowledge base", [], "refusal"), "passed"),
@@ -43,23 +48,23 @@ def test_scoring(question, given, outcome):
     assert bool(problem) == (outcome != "passed")
 
 
-def test_there_are_33_questions_and_their_sections_exist():
+def test_there_are_37_questions_and_their_sections_exist():
     questions, sections = load_questions(), load_sections()
-    assert len(questions) == len({q["id"] for q in questions}) == 33
-    assert [sum(q["type"] == t for q in questions) for t in ("answerable", "unanswerable", "tricky")] == [23, 7, 3]
+    assert len(questions) == len({q["id"] for q in questions}) == 37
+    assert [sum(q["type"] == t for q in questions) for t in ("answerable", "unanswerable", "tricky")] == [27, 7, 3]
     assert all(s in sections for q in questions for s in q["sections"])
 
 
 def run(**changes):
     return {
         "id": str(uuid4()), "kind": "kb", "model": "m", "created_at": "2026-12-30T10:00:00+00:00", "fingerprint": fingerprint(),
-        "total": 33, "passed": 32, "unsupported": 0, "results": [],
+        "total": 37, "passed": 36, "unsupported": 0, "results": [],
     } | changes
 
 
 def test_the_gate_wants_a_good_score_for_exactly_this_code():
     assert gate([run()]) is None
-    assert "31" in gate([run(passed=30)])
+    assert "35" in gate([run(passed=34)])
     assert "unsupported" in gate([run(unsupported=1)])
     assert "changed" in gate([run(fingerprint="old")])
     assert "run" in gate([])
@@ -78,7 +83,7 @@ async def test_saved_runs_are_loaded_into_the_database_once(pool, tmp_path):
     await sync_runs(pool, tmp_path)
     await sync_runs(pool, tmp_path)
     [row] = await pool.fetch("select * from eval_runs where results ->> 'fingerprint' = $1 and model = 'm'", fingerprint())
-    assert (row["kind"], row["total"], row["passed"], row["created_at"].isoformat()) == ("kb", 33, 32, "2026-12-30T10:00:00+00:00")
+    assert (row["kind"], row["total"], row["passed"], row["created_at"].isoformat()) == ("kb", 37, 36, "2026-12-30T10:00:00+00:00")
 
 
 def test_the_held_out_set_is_separate_and_never_opens_the_gate():

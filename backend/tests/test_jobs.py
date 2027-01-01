@@ -283,12 +283,12 @@ async def test_if_only_ranking_fails_the_boards_order_is_shown(app, make):
 
 async def test_when_the_board_is_down_chat_still_works(client, make):
     kb = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
-    make(Board(error=JobsUnavailable()), JOBS_ROUTE, kb, KBAnswer(answerable=True, answer="Five.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort"))
+    make(Board(error=JobsUnavailable()), JOBS_ROUTE, kb, KBAnswer(answerable=True, answer="Five.", quotes=[{"text": "limited to 5 leaders per cohort", "section_id": "S3.2"}], main_question_answered=True))
     chat_id = (await client.post("/api/conversations")).json()["id"]
     r = await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "Find AI jobs"})
     assert "Alumnx Jobs isn't responding right now" in r.json()["content"]
     r = await client.post(f"/api/conversations/{chat_id}/messages", json={"text": "How many join the mentorship?"})
-    assert r.json()["content"] == "Five."
+    assert r.json()["content"].startswith("Five.")
 
 
 async def test_a_follow_up_uses_the_saved_profile(client, make):

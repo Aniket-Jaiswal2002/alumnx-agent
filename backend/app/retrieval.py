@@ -41,6 +41,8 @@ class Hit(NamedTuple):
     id: str
     vector_rank: int | None
     keyword_rank: int | None
+    similarity: float | None = None  # cosine, 1 is the same meaning
+    score: float | None = None  # both ranks merged. It decides the order
 
 
 class Found(NamedTuple):
@@ -120,14 +122,15 @@ def without_company(question: str) -> str:
 SEARCH = """
 with asked as (select replace(plainto_tsquery('english', $2)::text, '&', '|')::tsquery as words),
 v as (
-  select id, row_number() over (order by embedding <=> $1::text::vector, id) as rank from kb_chunks
+  select id, 1 - (embedding <=> $1::text::vector) as similarity, row_number() over (order by embedding <=> $1::text::vector, id) as rank from kb_chunks
   where $1::text is not null order by rank limit $3
 ),
 k as (
   select id, row_number() over (order by ts_rank_cd(search, words, 1) desc, id) as rank from kb_chunks, asked
   where search @@ words order by rank limit $3
 )
-select id, v.rank as vector_rank, k.rank as keyword_rank from v full join k using (id)
+select id, v.rank as vector_rank, k.rank as keyword_rank, round(v.similarity::numeric, 3)::float as similarity,
+  round(coalesce(1.0 / ($4 + v.rank), 0) + coalesce(1.0 / ($4 + k.rank), 0), 4)::float as score from v full join k using (id)
 order by coalesce(1.0 / ($4 + v.rank), 0) + coalesce(1.0 / ($4 + k.rank), 0) desc, v.rank, id limit $5
 """
 

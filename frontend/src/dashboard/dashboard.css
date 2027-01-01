@@ -100,6 +100,10 @@ i.not_happy { background: repeating-linear-gradient(45deg, var(--series) 0 2px, 
 .timeline .took, .timeline .cost { text-align: right; white-space: nowrap; }
 .timeline .took { font-weight: 600; } .timeline .cost { color: var(--muted); }
 .timeline .sum { border-bottom: 0; } .timeline .sum .cost { color: inherit; font-weight: 600; }
+.timeline .detail { grid-row: 3; grid-column: 1 / -1; min-width: 0; padding: 8px 12px; border-radius: 6px; background: var(--field); font-size: 14px; overflow-wrap: anywhere; }
+.timeline .detail p { margin: 0 0 6px; } .timeline .detail p:last-child { margin-bottom: 0; }
+.timeline .detail ol { display: grid; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
+.timeline .detail li { display: block; padding: 0; border: 0; }
 .scale { display: flex; justify-content: space-between; grid-row: 2; grid-column: 1 / -1; color: var(--muted); font-size: 12px; white-space: nowrap; }
 @container (min-width: 620px) {
   .timeline li { grid-template-columns: 230px minmax(0, 1fr) 54px 66px; }

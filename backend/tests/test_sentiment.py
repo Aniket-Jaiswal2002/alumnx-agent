@@ -14,7 +14,7 @@ from app.sentiment import Sentiment, SentimentResult
 from conftest import FakeProvider, browser
 
 KB = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
-GOOD = KBAnswer(answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort")
+GOOD = KBAnswer(answerable=True, answer="Five leaders.", quotes=[{"text": "limited to 5 leaders per cohort", "section_id": "S3.2"}], main_question_answered=True)
 HAPPY = SentimentResult(value="happy", reason="They said thanks.")
 SAD = SentimentResult(value="not_happy", reason="They asked twice.")
 NO_COUNTS = {"happy": 0, "neutral": 0, "not_happy": 0}
@@ -129,7 +129,7 @@ async def test_opening_the_dashboard_and_new_messages_start_the_scoring(app, cli
 
 async def test_each_step_says_when_it_started_and_a_source_carries_its_quote(app, client):
     chat_id, reply = await talk(app, client)
-    assert reply["sources"][0]["quote"] == "limited to 5 leaders per cohort"
+    assert reply["sources"][0]["quotes"] == ["limited to 5 leaders per cohort"]
     await client.post("/api/dashboard/login", json={"passcode": "open"})
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
     starts = [s["start_ms"] for s in m["steps"] if s["type"] != "work"]

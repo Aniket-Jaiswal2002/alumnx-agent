@@ -128,7 +128,7 @@ async def test_an_answer_with_a_gap_ends_with_how_to_ask_the_team(talk):
     section = next(s for s in load_sections().values() if "Hyderabad" in s.text)
     line = next(x for x in section.text.splitlines() if "Hyderabad" in x and len(x.split()) >= 5)
     said = "The knowledge base lists only our Hyderabad office and doesn't mention Mumbai."
-    [r], _ = await talk(Board(), [kb, KBAnswer(answerable=True, answer=said, section_ids=[section.id], quote=" ".join(line.split()[:12]))], "Do you have an office in Mumbai?", resume=False)
+    [r], _ = await talk(Board(), [kb, KBAnswer(answerable=True, answer=said, quotes=[{"text": " ".join(line.split()[:12]), "section_id": section.id}], main_question_answered=False)], "Do you have an office in Mumbai?", resume=False)
     assert r["kind"] == "answer" and r["content"].startswith(said) and "support@alumnx.com" in r["content"].removeprefix(said)
 
 

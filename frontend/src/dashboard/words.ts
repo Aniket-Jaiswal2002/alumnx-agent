@@ -14,8 +14,10 @@ export const CHECKS: Record<string, string> = {
   quote_found_nearby: 'the quote is word for word in the section above or below the cited one',
   no_quote: 'the model gave no quote',
   quote_too_short: 'part of the quote is too short to prove anything',
-  no_such_section: 'the model cited no section that exists',
+  no_such_section: 'the model named a section it was not shown',
   quote_not_found: 'the quote is not in the cited section',
+  figure_not_quoted: 'a price, date or number in the answer is in none of its quotes, and the rest did not answer the question',
+  claims_dropped: 'every quote is word for word in its section. A claim with a figure no quote holds was taken out',
   unproven_no: 'the answer says no, but the quote doesn’t: the knowledge base just doesn’t mention it',
   not_in_knowledge_base: 'the model said the knowledge base does not cover this',
 }
@@ -23,10 +25,10 @@ export const ROUTES: Record<string, string> = {
   kb: 'Knowledge base question', jobs: 'Job search', small_talk: 'Small talk', off_topic: 'Off topic',
 }
 export const STAGES: Record<string, string> = { classify: 'Sort and rewrite the message', embed: 'Embed the question', answer: 'Write the answer', resume_extract: 'Read the resume', rerank: 'Rank the jobs',
-  job_board: 'Search Alumnx Jobs (MCP)', kb_search: 'Search the knowledge base', check: 'Check the quote', between: 'Between steps',
+  job_board: 'Search Alumnx Jobs (MCP)', kb_search: 'Search the knowledge base', check: 'Check the quotes', between: 'Between steps',
 }
 export const WORK: Record<string, string> = {
-  job_board: 'All searches over one connection', kb_search: 'Vector and keyword search in Postgres', check: 'Is it word for word in the cited section?',
+  job_board: 'All searches over one connection', kb_search: 'Vector and keyword search in Postgres', check: 'Is each one word for word in its section, and is every figure in one?',
   between: 'Limit checks, saving and logging',
 }
 export const CATEGORIES: Record<string, string> = {

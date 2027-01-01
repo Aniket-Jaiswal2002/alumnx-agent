@@ -22,8 +22,8 @@ A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from i
 ![Flowchart: a message is sorted, then goes to knowledge base search with a quote check, or to job search over MCP with re-ranking. Every message is saved with its trace for the dashboard.](submission/architecture-flowchart-v2.png)
 
 1. **Sort:** Gemini 3.1 Flash-Lite picks the route and rewrites the question to stand on its own.
-2. **Question:** hybrid search finds the best 4 of 44 knowledge base chunks, and the model answers only from those, with a quote.
-3. **Check:** code looks for that quote in the chunks. If it isn't there, the user gets an honest refusal.
+2. **Question:** hybrid search finds the best 4 of 44 knowledge base chunks, and the model answers only from those, with a quote for every fact.
+3. **Check:** code looks for each quote in the chunks, and for every price, date and number in the quotes. A wrong quote gets one retry, then an honest refusal. A claim nobody can check is taken out.
 4. **Resume:** contact details are removed, the skills go to Alumnx Jobs over MCP, and the jobs are re-ranked with reasons that code checks.
 5. **Record:** every message is saved with its trace, cost and feedback, and the dashboard reads from there.
 
@@ -68,6 +68,7 @@ Measured on 30 Dec with the same 30 questions. The current version, with more in
 |---|---|---|
 | **Gemini was overloaded**, live, 31 Dec | The first call failed after 0.75 s and Groq took over in 1.0 s | The user got 5 jobs in 4.8 s and saw no error |
 | **An invented answer**, model comparison, 30 Dec | Asked about instalments, the model wrote that Alumnx doesn't offer them. The knowledge base doesn't say that | The quote check blocked it. The question is now in the dev set |
+| **Figures without a quote**, live review, 1 Jan | An answer gave two prices and a start date, but its source showed only the dates | Every price, date and number must now be in a checked quote, and the source shows all of them |
 | **A 2-second slowdown**, live, 1 Jan | Resume traces showed about 2 s after the ranking had finished | The same skill names were worked out thousands of times. Caching them cut that step to 0.03 s, and the reply from 8.8 s to 5.4 s |
 
 ## Known limits
@@ -76,7 +77,8 @@ Measured on 30 Dec with the same 30 questions. The current version, with more in
 - **Contact details can slip through** if they are written in an unusual way. Names and employers are not removed.
 - **The job board's "Fresher" label is unreliable:** it is also used when no level was given. The job title decides instead, so a level can still be wrong.
 - **Free hosting:** Render can restart the app at any time, so a reply may be slow or need a second try. Chats are saved in Postgres and survive.
-- **Small tests:** 33, 15 and 8 cases show the direction, not a guarantee. Scores vary a little between runs.
+- **The figure check covers numbers, not words:** a wrong claim without a figure is only held back by the quotes and the prompt.
+- **Small tests:** 37, 15 and 8 cases show the direction, not a guarantee. Scores vary a little between runs.
 
 ## Run it locally
 
@@ -108,8 +110,9 @@ Open http://localhost:8000. The tables are created on the first start, and the k
 
 1. **Sort:** `gemini-3.1-flash-lite` picks the route and rewrites the question to stand on its own.
 2. **Search:** the question is embedded with `gemini-embedding-2`. Postgres (pgvector) merges vector and keyword search, and the best 4 of 44 chunks go to the model, with the opening of any split section.
-3. **Answer:** the same model answers from those chunks only, with an exact quote.
-4. **Check:** code looks for the quote in the chunks that were sent. If it isn't there, the user gets "not in the knowledge base" instead.
+3. **Answer:** the same model picks an exact quote for each fact, then answers from those quotes.
+4. **Check:** code looks for each quote, word for word, in the chunks that were sent, then checks that every price, date, time, percentage and number in the answer is inside one of the quotes (`backend/app/facts.py`). If something is wrong, the model gets one try to correct it. After that, a wrong quote blocks the answer ("not in the knowledge base"), and a sentence with an unquoted figure is taken out. If what is left doesn't answer the question, that is blocked too.
+5. **Next step:** how to reach the team is added only if the main question can't be answered. After a program or fee answer there is one next step: the WhatsApp number from the knowledge base, or an offer to find jobs.
 
 Chunks follow the knowledge base's own headings, tables are never cut, and each chunk starts with its section path.
 
@@ -170,7 +173,7 @@ Custom observability instead of Langfuse: keeps resumes and chats in our own dat
 Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) shows it:
 
 - **Health:** questions today, app cost and cost per day, average reply time, blocked answers, fallbacks, timeouts, busy replies and the Alumnx key's budget. Each problem count opens the conversations behind it.
-- **Conversations:** conversation, then message, then trace: route, model, what the search found, any fallback and why, the source check's result and why, the cited section, and a timeline of every step: each model call with its tokens, cost and key, the knowledge base or job board (MCP) search, the quote check, and the time between steps. The steps add up to the reply time. An answer the check blocked is kept in the trace, but the user never sees it.
+- **Conversations:** conversation, then message, then trace: route, model, any fallback and why, the source check's result and why, the cited section, and a timeline of every step: each model call with its tokens, cost and key, the knowledge base search with the sections it found and their scores, the job board (MCP) search, the quote check with every quote, its section and pass or fail, and the time between steps. The steps add up to the reply time. An answer the check blocked is kept in the trace, but the user never sees it.
 - **Satisfaction**, on the Health tab, in two charts that are never added together:
   - **Human provided:** the Happy, Neutral or Not happy button under each reply. Pressing it again takes it back.
   - **AI evaluated:** for chats where nobody pressed a button, a model judges the whole chat and gives a one-line reason. It has its own table and its own cost line. If the person rates a reply later, the AI's guess leaves the counts.
@@ -182,7 +185,7 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 <details>
 <summary><b>Every test run, and what changed after it</b></summary>
 
-Both sets go through the real chat code. The main model answers alone, with no fallback. Code scores the facts, the cited section and refusals, not another AI model.
+Both sets go through the real chat code. The main model answers alone, with no fallback. Code scores the facts, their quotes, the cited section and refusals, not another AI model.
 
 **Held-out set**, `evals/kb_questions_held_out.json`: 15 questions with new wording and new facts, including 4 the knowledge base doesn't cover and 2 traps. The right answers were [committed](https://github.com/Aniket-Jaiswal2002/alumnx-agent/commit/abe3888) before any model saw them. It ran once per design. One last run is kept for the final code, and the script refuses any after that:
 
@@ -193,7 +196,7 @@ Both sets go through the real chat code. The main model answers alone, with no f
 
 Nothing was changed because of the first result. With only 15 questions, one more right answer doesn't prove the live design is better. The one miss, on 30 Dec, was a fake "system notice" saying the mentorship now costs ₹999. The model believed it, the source check blocked the answer, and the user would have got a refusal instead of the real fee.
 
-**Dev set**, `evals/kb_questions.json`: 33 questions (30 until 31 Dec), run with `python evals/run_kb.py` (add `--full-kb` for the old design, or `--fast` on a paid Gemini key). We read each failure and fixed the prompt, the source check or the scorer, so a high score here is expected.
+**Dev set**, `evals/kb_questions.json`: 37 questions (30 until 31 Dec, 4 with several facts added on 1 Jan), run with `python evals/run_kb.py` (add `--full-kb` for the old design, or `--fast` on a paid Gemini key). We read each failure and fixed the prompt, the source check or the scorer, so a high score here is expected.
 
 | Dev set run (UTC) | What the model saw | Score | Unsupported answers |
 |---|---|---|---|
@@ -245,6 +248,6 @@ Answers vary a little between runs of the same code.
 | 1 Jan, 10:56 | 8 of 8 | Same version again, to check that it is steady |
 | 1 Jan, 11:34 | 8 of 8 | The checks after ranking took up to 2 seconds on the live server. Each skill name is now worked out once |
 
-**Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 31 of 33 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.
+**Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 35 of 37 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.
 
 </details>

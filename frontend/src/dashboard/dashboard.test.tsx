@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
+import type { Trace } from '../api'
+import { TraceCard } from './Conversations'
 import DashboardPage from './DashboardPage'
 import { fillDays } from './words'
 
@@ -139,8 +141,31 @@ test('a trace lists what the search found and how', async () => {
   const traces = await screen.findByRole('region', { name: 'Traces' })
   await within(traces).findByText('How many people join?')
   expect(traces).toHaveTextContent('“mentorship group size”, by keywords only')
-  expect(traces).toHaveTextContent('S3.1#5 Our programs > Accelerator > The two plans (meaning #1, keywords #3)')
-  expect(traces).toHaveTextContent('S3.1#1 Our programs > Accelerator (opening of the section)')
+  expect(traces).toHaveTextContent('S3.1#5 Our programs > Accelerator > The two plans meaning #1, keywords #3')  // saved before scores were kept
+  expect(traces).toHaveTextContent('S3.1#1 Our programs > Accelerator opening of the section')
+})
+
+test('the search and check steps show sections with scores, and each quote with its result', () => {
+  const work = (stage: string, start_ms: number) => ({ type: 'work' as const, stage, start_ms, ms: 50, ok: true })
+  const trace = {
+    ...TRACE, steps: [...TRACE.steps, work('kb_search', 20), work('check', 12600)],
+    search: { query: 'fee', by: 'meaning and keywords', chunks: [{ id: 'S3.1#5', path: 'The two plans', vector_rank: 1, keyword_rank: 3, similarity: 0.712, score: 0.0323 }] },
+    check: {
+      result: 'passed', reason: 'claims_dropped', draft: 'It is ₹20,060. Six months.', dropped: ['Six months.'], missing: ['Six'], retried: true,
+      quotes: [
+        { text: 'Standard (₹20,060 incl. GST)', section_id: 'S3.1', result: 'passed', reason: 'quote_found' },
+        { text: 'for six months', section_id: 'S3.2', result: 'failed', reason: 'quote_not_found' },
+      ],
+    },
+  } as unknown as Trace
+  render(<TraceCard trace={trace} open />)
+  const step = (name: string) => within(screen.getByText(name).closest('li')!)
+  expect(step('Search the knowledge base').getByRole('list', { name: 'Sections found' })).toHaveTextContent('S3.1#5 The two plans score 0.0323, 71% similar, meaning #1, keywords #3')
+  const [good, bad] = step('Check the quotes').getAllByRole('listitem')
+  expect(good).toHaveTextContent('Passed S3.1 “Standard (₹20,060 incl. GST)”')
+  expect(bad).toHaveTextContent('Failed S3.2 “for six months” the quote is not in the cited section')
+  expect(step('Check the quotes').getByText('Taken out: Six months.')).toBeInTheDocument()
+  expect(screen.getAllByRole('list', { name: 'Quotes checked' })).toHaveLength(1)  // not repeated below
 })
 
 test('health shows what is left on the Alumnx key', async () => {

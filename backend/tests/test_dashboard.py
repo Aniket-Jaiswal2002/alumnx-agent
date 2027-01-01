@@ -12,8 +12,8 @@ from app.llm.quota import Quota
 from conftest import FakeProvider, browser, fake_groq
 
 KB = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
-GOOD = KBAnswer(answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort")
-INVENTED = GOOD.model_copy(update={"answer": "Fifty leaders.", "quote": "limited to 50 leaders per cohort"})
+GOOD = KBAnswer(answerable=True, answer="Five leaders.", quotes=[{"text": "limited to 5 leaders per cohort", "section_id": "S3.2"}], main_question_answered=True)
+INVENTED = KBAnswer(answerable=True, answer="Fifty leaders.", quotes=[{"text": "limited to 50 leaders per cohort", "section_id": "S3.2"}], main_question_answered=True)
 DOWN = ProviderError("down", retry=False)
 PAGES = ["summary", "conversations", "conversations/00000000-0000-0000-0000-000000000000", "evals"]
 
@@ -78,7 +78,7 @@ async def test_the_summary_counts_messages_and_its_parts_add_up(app, client, jud
     await talk(
         app, client,
         ("good", [(KB, Usage(1000, 0, 100)), (GOOD, Usage(8000, 0, 200))], []),
-        ("blocked", [KB, INVENTED], []),
+        ("blocked", [KB, INVENTED, INVENTED], []),
         ("switched", [KB, Overloaded("x")], [GOOD]),
         ("zebra quantum", [DOWN, DOWN], [DOWN, DOWN]),
     )
@@ -99,7 +99,7 @@ async def test_a_timeout_is_counted(app, client, judge):
 
 async def test_conversations_can_be_filtered_by_what_went_wrong(app, client, judge):
     good = await talk(app, client, ("good", [KB, GOOD], []))
-    bad = await talk(app, client, ("blocked", [KB, INVENTED], []))
+    bad = await talk(app, client, ("blocked", [KB, INVENTED, INVENTED], []))
 
     async def ids(only=""):
         return [c["id"] for c in (await judge.get(f"/api/dashboard/conversations?only={only}")).json()]
@@ -116,8 +116,8 @@ async def test_a_message_opens_into_its_full_trace(app, client, judge):
     chat_id = await talk(app, client, ("How many leaders join?", [KB, Overloaded("x")], [(GOOD, Usage(7000, 6900, 90))]), search=True)
     found = (await judge.get(f"/api/dashboard/conversations/{chat_id}")).json()
     [m] = found["messages"]
-    assert (m["question"], m["reply"], m["route"], m["answered_by"]) == ("How many leaders join?", "Five leaders.", "kb", "model")
-    assert m["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quote": "limited to 5 leaders per cohort"}]
+    assert (m["question"], m["reply"].split("\n")[0], m["route"], m["answered_by"]) == ("How many leaders join?", "Five leaders.", "kb", "model")
+    assert m["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quotes": ["limited to 5 leaders per cohort"]}]
     assert (m["check"]["result"], m["check"]["reason"]) == ("passed", "quote_found")
     assert m["search"]["by"] == "keywords only" and "S3.2" in [c["id"] for c in m["search"]["chunks"]]
     models = [s for s in m["steps"] if s["type"] != "work"]

@@ -143,9 +143,10 @@ def test_a_bar_that_is_in_the_knowledge_base_is_not_a_join(quote, reason):
 
 def test_a_real_quote_under_the_wrong_section_is_still_blocked():
     """The model once copied this from S3.3 and named S3.1. The check stays strict, so the model now names the section after it picks the quote."""
-    from app.chat import KBAnswer
+    from app.chat import KBAnswer, Quote
     quote = "Placement training and mock interviews in the plan with Placement Support."
     assert judge_citation(load_sections(), ["S3.1"], quote) == ([], "quote_not_found")
     assert judge_citation(load_sections(), ["S3.3"], quote) == (["S3.3"], "quote_found")
-    fields = list(KBAnswer.model_json_schema()["properties"])
-    assert fields.index("quote") < fields.index("section_ids")
+    assert list(Quote.model_fields) == ["text", "section_id"]
+    fields = list(KBAnswer.model_fields)
+    assert fields.index("quotes") < fields.index("answer")  # the answer is written from the quotes

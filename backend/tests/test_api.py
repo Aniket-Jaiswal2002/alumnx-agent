@@ -14,7 +14,7 @@ from conftest import FakeProvider, browser
 
 KB = Classification(route="kb", category="programs_fees", search_query="", use_resume=False)
 GOOD = KBAnswer(
-    answerable=True, answer="Five leaders.", section_ids=["S3.2"], quote="limited to 5 leaders per cohort"
+    answerable=True, answer="Five leaders.", quotes=[{"text": "limited to 5 leaders per cohort", "section_id": "S3.2"}], main_question_answered=True
 )
 
 
@@ -41,8 +41,8 @@ async def test_a_question_is_answered_saved_and_costed(client, model):
     model.queue += [(KB, Usage(300, 0, 20)), (GOOD, Usage(7000, 6000, 80))]
     chat_id = await new_chat(client)
     reply = (await send(client, chat_id)).json()
-    assert reply["content"] == "Five leaders." and reply["kind"] == "answer"
-    assert reply["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quote": "limited to 5 leaders per cohort"}]
+    assert reply["content"].startswith("Five leaders.") and reply["kind"] == "answer"
+    assert reply["sources"] == [{"id": "S3.2", "title": "Personalised AI Mentorship for Senior Professionals", "quotes": ["limited to 5 leaders per cohort"]}]
     assert reply["usage"]["tokens"] == 7400
     assert reply["usage"]["cost_usd"] == pytest.approx(0.0006 + 0.00255)
 
@@ -163,7 +163,7 @@ async def test_context_from_earlier_messages_reaches_the_model(client, model):
     await send(client, chat_id, "Tell me about the mentorship")
     await send(client, chat_id, "how much is it?")
     sent = [m["content"] for m in model.calls[-1]["messages"][1:]]
-    assert sent[:2] == ["Tell me about the mentorship", "Five leaders."] and "how much is it?" in sent[2]
+    assert sent[0] == "Tell me about the mentorship" and sent[1].startswith("Five leaders.") and "how much is it?" in sent[2]
 
 
 async def test_double_sends_are_handled_one_at_a_time(client, model):

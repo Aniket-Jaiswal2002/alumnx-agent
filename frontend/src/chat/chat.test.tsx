@@ -6,7 +6,7 @@ import ChatPage from './ChatPage'
 const ANSWER = {
   id: 'a1', role: 'assistant', content: 'It costs ₹20,060 incl. GST.', created_at: '2026-12-31T10:00:00Z',
   kind: 'answer', category: 'programs_fees', feedback: null, jobs: [],
-  sources: [{ id: 'S3.1', title: 'AI FDE Accelerator', quote: '₹20,060 incl. GST' }], usage: { tokens: 7400, cost_usd: 0.00315 },
+  sources: [{ id: 'S3.1', title: 'AI FDE Accelerator', quotes: ['₹20,060 incl. GST', '18 Jan to 26 Feb 2027'] }], usage: { tokens: 7400, cost_usd: 0.00315 },
 }
 const REFUSAL = { ...ANSWER, id: 'a2', kind: 'refusal', content: "That's not in the knowledge base.", sources: [] }
 
@@ -47,7 +47,7 @@ test('a sent message appears at once and Send waits for the reply', async () => 
   expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
 })
 
-test('a source chip opens to the checked quote, and the answer shows tokens and estimated cost', async () => {
+test('a source chip opens to all its checked quotes, and the answer shows tokens and estimated cost', async () => {
   render(<ChatPage />)
   await send('cost?')
   const chip = await screen.findByRole('button', { name: 'Source: AI FDE Accelerator' })
@@ -55,6 +55,7 @@ test('a source chip opens to the checked quote, and the answer shows tokens and 
   expect(screen.queryByText('₹20,060 incl. GST')).not.toBeInTheDocument()
   await userEvent.click(chip)
   expect(screen.getByText('₹20,060 incl. GST')).toBeInTheDocument()
+  expect(screen.getByText('18 Jan to 26 Feb 2027')).toBeInTheDocument()
   await userEvent.click(chip)
   expect(screen.queryByText('₹20,060 incl. GST')).not.toBeInTheDocument()
   expect(screen.getByText('7,400 tokens · est. $0.0032')).toBeInTheDocument()

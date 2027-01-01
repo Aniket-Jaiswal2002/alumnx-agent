@@ -91,6 +91,7 @@ a { color: var(--link); font-weight: 600; text-decoration: none; }
 .chevron { transition: rotate .18s; }
 [aria-expanded='true'] .chevron { rotate: 180deg; }
 .sources figure { margin: 8px 0 4px; padding: 8px 11px; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--field); animation: open .18s ease-out; }
+.sources blockquote + blockquote { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .sources blockquote { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sources figcaption { margin-top: 4px; color: var(--muted); font-size: 12px; }
 @keyframes open { from { opacity: 0; translate: 0 -5px; } }

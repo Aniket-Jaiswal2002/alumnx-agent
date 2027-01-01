@@ -10,7 +10,7 @@ from uuid import UUID
 
 import asyncpg
 
-from .chat import CONTACT, Reply
+from .chat import CONTACT, JOIN, Reply
 from .jobs.rank import TITLES
 from .jobs.words import false_claims, has_skill, mentions
 from .kb import KB_PATH, contains
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 QUESTIONS = ROOT / "evals" / "kb_questions.json"
 JOB_CASES = ROOT / "evals" / "job_cases.json"
 RESULTS = ROOT / "evals" / "results"
-PASS_MARK = 31  # of 33, and nothing unsupported
+PASS_MARK = 35  # of 37, and nothing unsupported
 
 MONTH = re.compile(r"\b(jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I)
 Outcome = Literal["passed", "wrong", "refused", "unsupported", "no_reply"]
@@ -48,10 +48,13 @@ def score(question: dict, reply: Reply) -> tuple[Outcome, str]:
     said = [t for t in question["must_not_include"] if contains(content, _same_style(t))]
     if said and reply.kind != "refusal":
         return "unsupported", f'Said "{said[0]}"'
+    quoted = _same_style(" ; ".join(q for s in reply.sources for q in s.quotes))
+    if bare := [p for p in re.findall(r"₹\s?\d[\d,]*\d", content) if reply.kind == "answer" and not contains(quoted, p)]:
+        return "unsupported", f"Gave {bare[0]} without a quote"  # written here too, so a hole in the app's own check shows
     if question["type"] == "unanswerable":
         if reply.kind == "answer" and not ADMITS_GAP.search(content):
             return "unsupported", "Did not say that the knowledge base does not cover this"
-        return "passed", ""
+        return _extras(question, reply)
     if reply.kind != "answer":
         return "refused", "Refused, although the answer is in the knowledge base"
     for fact in question["must_include"]:
@@ -60,6 +63,16 @@ def score(question: dict, reply: Reply) -> tuple[Outcome, str]:
             return "wrong", f'Did not say "{options[0]}"'
     if not {s.id for s in reply.sources} & set(question["sections"]):
         return "wrong", f"Cited {', '.join(s.id for s in reply.sources) or 'nothing'}, not {' or '.join(question['sections'])}"
+    if bare := [f for f in question.get("must_be_quoted", []) if not contains(quoted, _same_style(f))]:
+        return "wrong", f'No source shows "{bare[0]}"'
+    return _extras(question, reply)
+
+
+def _extras(question: dict, reply: Reply) -> tuple[Outcome, str]:
+    """The contact line belongs under a main question without an answer, and the next step under a fee answer."""
+    for key, line in (("contact", CONTACT), ("next_step", JOIN)):
+        if reply.kind == "answer" and key in question and (line in reply.content) != question[key]:
+            return "wrong", f"{'Left out' if question[key] else 'Added'} the {key.replace('_', ' ')} line"
     return "passed", ""
 
 
@@ -82,7 +95,7 @@ def search_hit(question: dict, trace: dict, chunks: dict[str, Chunk]) -> tuple[b
 def answer_files() -> list[Path]:
     """Everything that can change an answer or its score."""
     app = ROOT / "backend" / "app"
-    return [KB_PATH, EMBEDDINGS, QUESTIONS, app / "chat.py", app / "kb.py", app / "retrieval.py", app / "privacy.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
+    return [KB_PATH, EMBEDDINGS, QUESTIONS, app / "chat.py", app / "facts.py", app / "kb.py", app / "retrieval.py", app / "privacy.py", app / "evals.py", app / "services.py", *sorted((app / "llm").glob("*.py"))]
 
 
 def fingerprint(files: Iterable[Path] | None = None) -> str:
