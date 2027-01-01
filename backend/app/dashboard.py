@@ -91,6 +91,14 @@ async def login(body: Login, request: Request, response: Response):
     return {"ok": True}
 
 
+@open_router.post("/logout")
+async def logout(request: Request, response: Response):
+    response.delete_cookie(
+        COOKIE, httponly=True, samesite="strict", secure=request.app.state.settings.cookie_secure, path="/api/dashboard",
+    )
+    return {"ok": True}
+
+
 def _days(days: int = 7) -> int:
     return min(max(days, 1), 90)
 

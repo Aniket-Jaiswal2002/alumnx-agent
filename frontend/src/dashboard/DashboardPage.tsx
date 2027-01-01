@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ApiError, signIn } from '../api'
+import { ApiError, signIn, signOut } from '../api'
 import Accuracy from './Accuracy'
 import Conversations from './Conversations'
 import Health from './Health'
@@ -51,7 +51,17 @@ export default function DashboardPage() {
     addEventListener('hashchange', update)
     return () => removeEventListener('hashchange', update)
   }, [])
+  const [stuck, setStuck] = useState(false)
   const onSignedOut = useCallback(() => setLocked(true), [])
+  async function logOut() {
+    try {
+      await signOut()
+      setStuck(false)
+      setLocked(true)
+    } catch {
+      setStuck(true)
+    }
+  }
 
   if (locked) return <div className="dash"><SignIn onDone={() => setLocked(false)} /></div>
   return (
@@ -67,8 +77,10 @@ export default function DashboardPage() {
           </select>
         )}
         <a className="tochat" href="/">Open chat</a>
+        <button className="logout" onClick={logOut}>Log out</button>
       </header>
       <main>
+        {stuck && <p role="alert">You're still logged in. Please try Log out again.</p>}
         {view.tab === 'health' && <Health days={days} onProblem={(p) => go('conversations', p)} onAccuracy={() => go('accuracy')} onSignedOut={onSignedOut} />}
         {view.tab === 'conversations' && (
           <Conversations days={days} only={view.only} id={view.id} onSignedOut={onSignedOut}

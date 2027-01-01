@@ -134,6 +134,7 @@ async function dash<T>(path: string): Promise<T> {
 }
 
 export const signIn = (passcode: string) => call<unknown>('/dashboard/login', post({ passcode }))
+export const signOut = () => call<unknown>('/dashboard/logout', post())
 export const getSummary = (days: number) => dash<Summary>(`/summary?days=${days}`)
 export const getTracedChats = (days: number, only: string) => dash<TracedChat[]>(`/conversations?days=${days}&only=${only}`)
 export const getTraces = (id: string) => dash<TracedConversation>(`/conversations/${id}`)

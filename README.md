@@ -143,6 +143,7 @@ The organiser's Gemini key is logged by the organiser, so contact details (email
 - **Backup:** if that key fails or its budget is used, Groq's free tier answers. Groq has no embeddings, so search then goes by keywords only.
 - **What is stripped:** emails, phone numbers, links and postal addresses, from resumes and typed messages alike. This happens at the one place every model call passes through, so no step can skip it. `backend/tests/test_alumnx_key.py` checks it against a stand-in server, and `backend/tests/test_job_requests.py` checks what the job board is sent, with 43 ways of typing a phone number or email.
 - **What is not:** names, employers and work history stay, and a contact detail written in an unusual way can be missed. The organisers can read what that key is sent, and the upload box says so.
+- **Staff dashboard:** passcode login, 12-hour session, log out button.
 
 The app stops using the Alumnx key at 90% of its monthly budget, so it doesn't fail in the middle of a chat. The dashboard shows what is left and how much went to the app and to eval runs, and each trace shows which key answered.
 

@@ -43,13 +43,19 @@ const EVALS = { runs: [
 
 const BUDGET = { budget_usd: 0.55, spent_usd: 0.11, left_usd: 0.44, stop_at_usd: 0.495, stopped: false, source: 'the Alumnx usage page', checked_at: CHAT.last, app_usd: 0.03, tests_usd: 0.08 as number | null, eval_runs: 2, eval_runs_usd: 0.05 }
 let signedIn: boolean
+let canLogOut: boolean
 let budget: typeof BUDGET | null
 beforeEach(() => {
-  signedIn = true
+  signedIn = canLogOut = true
   budget = BUDGET
   location.hash = ''
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+    if (url.endsWith('/logout')) {
+      if (!canLogOut) return json({}, 500)
+      signedIn = false
+      return json({ ok: true })
+    }
     if (url.endsWith('/login')) {
       signedIn = JSON.parse(String(init?.body)).passcode === 'right'
       return signedIn ? json({ ok: true }) : json({ detail: "That passcode isn't right." }, 401)
@@ -62,6 +68,21 @@ beforeEach(() => {
     if (url.includes('/budget')) return json(budget)
     throw new Error(url)
   }))
+})
+
+test('log out goes back to the staff only screen, and logging in works again', async () => {
+  render(<DashboardPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+  await userEvent.type(await screen.findByLabelText('Passcode'), 'right{Enter}')
+  expect(await screen.findByText('$0.0160')).toBeInTheDocument()
+})
+
+test('a log out that failed says so and does not pretend', async () => {
+  canLogOut = false
+  render(<DashboardPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent("You're still logged in")
+  expect(screen.queryByText('Staff only')).not.toBeInTheDocument()
 })
 
 test('asks for the passcode and opens only with the right one', async () => {

@@ -3,8 +3,9 @@
 .dash header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 24px; background: var(--bar); color: var(--on-bar); }
 .dash header h1 { font-size: 17px; font-weight: 600; }
 .dash nav { display: flex; gap: 4px; margin-right: auto; }
-.dash header a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: inherit; text-decoration: none; }
-.dash header a:hover, .dash header a[aria-current] { background: rgb(255 255 255 / .16); }
+.dash header a, .dash header button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: inherit; text-decoration: none; }
+.dash header button { border: 1px solid rgb(255 255 255 / .5); background: none; font: inherit; }
+.dash header a:hover, .dash header button:hover, .dash header a[aria-current] { background: rgb(255 255 255 / .16); }
 .dash header a[aria-current] { font-weight: 600; }
 .dash header select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; }
 .dash main { display: grid; gap: 16px; max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
@@ -171,9 +172,9 @@ i.not_happy { background: repeating-linear-gradient(45deg, var(--series) 0 2px, 
 @media (max-width: 767px) {
   .dash main { padding: 14px 12px 32px; }
   .dash header { gap: 8px; padding: 8px 12px; }
-  .dash header h1 { flex: 1 1 110px; font-size: 15px; line-height: 1.25; }
-  .dash header .tochat { padding: 0 2px; font-size: 15px; }
-  .dash header select { max-width: 124px; padding: 0 4px; font-size: 14px; }
+  .dash header h1 { flex: 1 1 80px; font-size: 15px; line-height: 1.25; }
+  .dash header .tochat, .dash header button { padding: 0 2px; font-size: 15px; } .dash header button { padding: 0 8px; }
+  .dash header select { max-width: 104px; padding: 0 2px; font-size: 14px; }
   .dash nav { order: 3; width: 100%; margin: 0; }
   .dash nav a { flex: 1; justify-content: center; padding: 0 6px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

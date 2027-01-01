@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -52,6 +53,25 @@ async def test_five_wrong_passcodes_lock_that_visitor_out(client):
     for _ in range(5):
         assert (await client.post("/api/dashboard/login", json={"passcode": "no"})).status_code == 401
     assert (await client.post("/api/dashboard/login", json={"passcode": "open sesame ₹"})).status_code == 429
+
+
+async def test_logging_out_shuts_the_dashboard_and_logging_in_opens_it_again(judge):
+    pages = [p for p in PAGES if "0000" not in p]
+    assert [(await judge.get(f"/api/dashboard/{p}")).status_code for p in pages] == [200] * 3
+    assert (await judge.post("/api/dashboard/logout")).status_code == 200
+    assert "dash" not in judge.cookies
+    assert [(await judge.get(f"/api/dashboard/{p}")).status_code for p in PAGES] == [401] * 4
+    assert (await judge.post("/api/dashboard/logout")).status_code == 200  # twice does no harm
+    assert (await judge.post("/api/dashboard/login", json={"passcode": "open sesame ₹"})).status_code == 200
+    assert (await judge.get("/api/dashboard/evals")).status_code == 200
+
+
+async def test_a_login_lasts_12_hours(judge, monkeypatch):
+    now = time.time()
+    monkeypatch.setattr("itsdangerous.timed.time.time", lambda: now + 12 * 3600 - 60)
+    assert (await judge.get("/api/dashboard/evals")).status_code == 200
+    monkeypatch.setattr("itsdangerous.timed.time.time", lambda: now + 12 * 3600 + 60)
+    assert (await judge.get("/api/dashboard/evals")).status_code == 401
 
 
 async def test_a_changed_passcode_signs_everyone_out(app, judge):
