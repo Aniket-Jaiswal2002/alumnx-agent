@@ -69,7 +69,7 @@ function Kind({ runs, heldOutRuns }: { runs: EvalRun[]; heldOutRuns: EvalRun[] }
       {heldOut && <HeldOutRuns runs={runs} />}
       {!heldOut && <section className="card">
         <h2>Score history</h2>
-        <p className="note">Every run on record, oldest first, as a share of the questions it had. {jobs ? 'A new version is deployed only if every case passes.' : 'A new version is deployed only if its test scored at least 31 of 33 with no unsupported answers.'}</p>
+        <p className="note">Every run on record, oldest first, as a share of the questions it had. {jobs ? 'A new version is deployed only if every case passes.' : 'A new version is deployed only if its test scored at least 35 of 37 with no unsupported answers.'}</p>
         <History name={jobs ? 'Score of each job match run' : 'Score of each run'} runs={jobs ? runs : [...runs, ...heldOutRuns]} />
         <details><summary>All runs as a table</summary>
           <div className="scroll"><table>
