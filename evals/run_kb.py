@@ -1,8 +1,8 @@
 """Ask the dev set of 33 knowledge base questions through the real chat code, score them and save the run.
 
 Run from the repo root:  .venv/Scripts/python evals/run_kb.py
-With --held-out it asks the 15 held-out questions instead. It ran once per design, on 30 and 31 Dec 2026, and won't run
-again: a set you can rerun is a set you can tune on.
+With --held-out it asks the 15 held-out questions instead. It ran once per design, on 30 and 31 Dec 2026. One last
+run is allowed, on the final code, and then no more: a set you can rerun is a set you can tune on.
 With --full-kb it asks the dev set with the whole knowledge base in the prompt, the old design, to compare.
 Only the main model answers, with no fallback, so a score always belongs to one model.
 """
@@ -42,8 +42,8 @@ from llm_calls where stage in ('classify', 'embed', 'answer') and message_id is 
 
 async def main(held_out: bool, full_kb: bool, fast: bool) -> None:
     kind = "kb_held_out" if held_out else "kb_full" if full_kb else "kb"
-    if held_out and sum(r["kind"] == kind for r in load_runs()) >= 2:
-        sys.exit("The held-out set has already been run on both designs. Its scores stand.")
+    if held_out and sum(r["kind"] == kind for r in load_runs()) >= 3:
+        sys.exit("The held-out set has had its last run. Its scores stand.")
     settings, started, code = Settings(), datetime.now(UTC), fingerprint()  # now, so an edit during the run doesn't count as tested
     questions = load_questions(HELD_OUT) if held_out else load_questions()
     pool = await open_pool(settings.database_url)

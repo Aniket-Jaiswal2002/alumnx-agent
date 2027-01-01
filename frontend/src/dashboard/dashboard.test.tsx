@@ -196,13 +196,14 @@ test('a trace shows the person’s rating and the AI’s view apart', async () =
 
 test('accuracy shows both held-out runs, each with the design it tested', async () => {
   const old = EVALS.runs.find((r) => r.id === 'h1')!
-  EVALS.runs.unshift({ ...old, id: 'h2', passed: 13, searched: 11, results: [] })
+  EVALS.runs.unshift({ ...old, id: 'h3', passed: 12, searched: 11, results: [] }, { ...old, id: 'h2', passed: 13, searched: 11, results: [] })
   location.hash = '#accuracy'
   render(<DashboardPage />)
   const table = await screen.findByRole('table', { name: 'Held-out runs' })
-  expect(table).toHaveTextContent('Best 4 parts (live)13 of 15')
+  expect(table).toHaveTextContent('Best 4 parts (live)12 of 15')
+  expect(table).toHaveTextContent('Best 4 parts (earlier version)13 of 15')
   expect(table).toHaveTextContent('Whole knowledge base (old design)14 of 15')
-  EVALS.runs.shift()
+  EVALS.runs.splice(0, 2)
 })
 
 test('health says when nobody has rated a reply yet', async () => {

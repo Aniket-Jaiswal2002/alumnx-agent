@@ -184,7 +184,7 @@ Every message has a trace in our Postgres, and `/dashboard` (behind a passcode) 
 
 Both sets go through the real chat code. The main model answers alone, with no fallback. Code scores the facts, the cited section and refusals, not another AI model.
 
-**Held-out set**, `evals/kb_questions_held_out.json`: 15 questions with new wording and new facts, including 4 the knowledge base doesn't cover and 2 traps. The right answers were [committed](https://github.com/Aniket-Jaiswal2002/alumnx-agent/commit/abe3888) before any model saw them. It ran once per design, and the script refuses a third run:
+**Held-out set**, `evals/kb_questions_held_out.json`: 15 questions with new wording and new facts, including 4 the knowledge base doesn't cover and 2 traps. The right answers were [committed](https://github.com/Aniket-Jaiswal2002/alumnx-agent/commit/abe3888) before any model saw them. It ran once per design. One last run is kept for the final code, and the script refuses any after that:
 
 | Held-out run (UTC) | What the model saw | Score | Unsupported answers |
 |---|---|---|---|

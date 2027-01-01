@@ -25,16 +25,16 @@ function Designs({ runs }: { runs: EvalRun[] }) {
   )
 }
 
-/** The held-out set was asked once per design, so every run is shown and none replaces another. */
+/** The held-out set is asked once per version, so every run is shown and none replaces another. */
 function HeldOutRuns({ runs }: { runs: EvalRun[] }) {
   return (
     <section className="card">
       <h2 id="held-out">Held-out runs</h2>
-      <p className="note">Asked once per design. Neither the questions nor the code were changed because of a result.</p>
+      <p className="note">Asked once for each version below. Neither the questions nor the code were changed because of a result.</p>
       <div className="scroll"><table aria-labelledby="held-out">
         <thead><tr><th>What the model sees</th><th>Score</th><th>Unsupported</th><th>Date (IST)</th></tr></thead>
-        <tbody>{runs.map((r) => (
-          <tr key={r.id}><td>{DESIGNS[r.searched ? 'kb' : 'kb_full']}</td><td>{r.passed} of {r.total}</td><td>{r.unsupported}</td><td>{when(r.at)}</td></tr>
+        <tbody>{runs.map((r, i) => (
+          <tr key={r.id}><td>{i && r.searched ? 'Best 4 parts (earlier version)' : DESIGNS[r.searched ? 'kb' : 'kb_full']}</td><td>{r.passed} of {r.total}</td><td>{r.unsupported}</td><td>{when(r.at)}</td></tr>
         ))}</tbody>
       </table></div>
     </section>
@@ -52,7 +52,7 @@ function Kind({ runs, heldOutRuns }: { runs: EvalRun[]; heldOutRuns: EvalRun[] }
         <div className="tile"><span>{NAMES[latest.kind] ?? latest.kind}</span><strong>{latest.passed} of {latest.total}</strong><small>{when(latest.at)} IST</small></div>
         <div className="tile"><span>Unsupported answers</span><strong>{latest.unsupported ?? '–'}</strong><small>{jobs ? 'reasons that name a skill not in the resume' : 'claims the knowledge base doesn’t back'}</small></div>
         <div className="tile"><span>Typical reply time</span><strong>{seconds(latest.median_ms)}</strong><small>{latest.asked_again ? `${latest.asked_again} asked again after the model was busy` : 'every question answered first time'}</small></div>
-        <div className="tile"><span>Model tested</span><strong className="small">{model(latest.model)}</strong><small>no fallback, {usd(latest.cost_usd)} for the run{heldOut && (latest.searched ? '. Asked once on this design' : '. Asked once, before the switch to search')}</small></div>
+        <div className="tile"><span>Model tested</span><strong className="small">{model(latest.model)}</strong><small>no fallback, {usd(latest.cost_usd)} for the run{heldOut && (latest.searched ? '. Asked once on this version' : '. Asked once, before the switch to search')}</small></div>
       </section>
       <section className="card">
         <h2>{failed.length ? `Failed questions (${failed.length})` : jobs ? 'No failed cases' : 'No failed questions'}</h2>
