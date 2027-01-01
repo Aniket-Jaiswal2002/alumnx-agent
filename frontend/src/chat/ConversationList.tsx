@@ -22,12 +22,6 @@ function when(iso: string) {
     : date.toLocaleDateString([], { day: 'numeric', month: 'short' })
 }
 
-export const DashboardLink = () => (
-  <a className="icon" href="/dashboard" aria-label="Dashboard" title="Dashboard">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10" /></svg>
-  </a>
-)
-
 export default function ConversationList({ conversations, activeId, starters, onOpen, onNew, onAsk }: Props) {
   const previews = usePreviews(conversations)
   const [search, setSearch] = useState('')
@@ -41,7 +35,6 @@ export default function ConversationList({ conversations, activeId, starters, on
         <button className="icon" aria-label="New chat" title="New chat" onClick={onNew}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         </button>
-        <span className="only-phone"><DashboardLink /></span>
       </header>
       {searchable && (
         <label className="search">

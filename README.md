@@ -4,8 +4,6 @@ A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from i
 
 **Live app:** https://alumnx-agent-7w3l.onrender.com
 
-**Dashboard:** https://alumnx-agent-7w3l.onrender.com/dashboard (the passcode is in my submission form)
-
 ## Try it in 60 seconds
 
 | | Do this | What you should see |
@@ -15,7 +13,9 @@ A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from i
 | 3 | Upload your resume (PDF or Word, up to 5 MB) | Up to 5 jobs with a score, a one-line reason, any gap and a link |
 | 4 | Then type **"Only in Gurugram"** | The same search for that city. If few jobs fit, it says so and may offer partial matches |
 
-**See the trace:** open the [dashboard](https://alumnx-agent-7w3l.onrender.com/dashboard), go to **Conversations** and pick your chat. Each message shows every step with its time, model, tokens and cost.
+**Staff dashboard:** https://alumnx-agent-7w3l.onrender.com/dashboard (passcode in my submission form)
+
+**See the trace:** in the dashboard, go to **Conversations** and pick your chat. Each message shows every step with its time, model, tokens and cost.
 
 ## Architecture
 
@@ -61,6 +61,8 @@ Measured on 30 Dec with the same 30 questions. The current version, with more in
 | Contact details stripped before every AI call | The organiser's key is logged, so phone numbers, emails, links and addresses shouldn't reach it |
 | Jobs need a 60% match, and weaker ones are marked "Partial match" | A short honest list is more useful than five weak jobs |
 | AI sentiment is judged on demand: once a chat goes quiet or the dashboard is opened, and only if nobody rated it | No tokens spent on every message, replies never wait for it, and it stays apart from real ratings |
+
+The dashboard link is hidden from end users; staff open `/dashboard` directly.
 
 ## What observability caught
 

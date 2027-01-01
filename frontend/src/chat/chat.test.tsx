@@ -323,11 +323,12 @@ test('an empty chat list offers the starter questions', async () => {
   expect(await screen.findByText(ANSWER.content)).toBeInTheDocument()
 })
 
-test('the dashboard opens from an icon in the header', () => {
-  render(<ChatPage />)
-  const link = within(screen.getByRole('main')).getByRole('link', { name: 'Dashboard' })
-  expect(link).toHaveAttribute('href', '/dashboard')
-  expect(link).toHaveTextContent('')
+test('the chat never links to the staff dashboard, in the header or the chat list', async () => {
+  const { container } = render(<ChatPage />)
+  const none = () => expect(container.querySelector('[href*="dashboard"], [aria-label*="ashboard"]')).toBeNull()
+  none()
+  await userEvent.click(screen.getByRole('button', { name: 'Show chats' }))
+  none()
 })
 
 test('a job picked without a resume says Relevant and shows no score', async () => {
