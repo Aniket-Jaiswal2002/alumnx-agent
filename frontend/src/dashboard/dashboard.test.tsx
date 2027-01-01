@@ -67,10 +67,15 @@ beforeEach(() => {
 test('asks for the passcode and opens only with the right one', async () => {
   signedIn = false
   render(<DashboardPage />)
+  expect(await screen.findByRole('heading', { name: 'Staff only' })).toBeInTheDocument()
+  expect(screen.getByText('This dashboard is for the Alumnx team. Enter the staff passcode.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Looking for the chat? Go to the assistant' })).toHaveAttribute('href', '/')
+  expect(document.title).toBe('Alumnx staff dashboard')
   await userEvent.type(await screen.findByLabelText('Passcode'), 'wrong{Enter}')
   expect(await screen.findByText("That passcode isn't right.")).toBeInTheDocument()
   await userEvent.clear(screen.getByLabelText('Passcode'))
   await userEvent.type(screen.getByLabelText('Passcode'), 'right{Enter}')
+  expect(await screen.findByRole('heading', { name: 'Alumnx staff dashboard' })).toBeInTheDocument()
   expect(await screen.findByText('$0.0160')).toBeInTheDocument()
 })
 

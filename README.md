@@ -2,9 +2,11 @@
 
 A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from its knowledge base, and matches a resume to live jobs on Alumnx Jobs.
 
-**Live app:** https://alumnx-agent-7w3l.onrender.com
-
 ## Try it in 60 seconds
+
+**User chat:** https://alumnx-agent-7w3l.onrender.com
+
+**Staff dashboard:** https://alumnx-agent-7w3l.onrender.com/dashboard (passcode in my submission form)
 
 | | Do this | What you should see |
 |---|---|---|
@@ -12,8 +14,6 @@ A WhatsApp-style AI assistant that answers questions about Alumnx AI Labs from i
 | 2 | Ask **"Can I pay the fee in monthly instalments?"**, which the knowledge base doesn't cover | It says so, and tells you who to ask. It doesn't guess |
 | 3 | Upload your resume (PDF or Word, up to 5 MB) | Up to 5 jobs with a score, a one-line reason, any gap and a link |
 | 4 | Then type **"Only in Gurugram"** | The same search for that city. If few jobs fit, it says so and may offer partial matches |
-
-**Staff dashboard:** https://alumnx-agent-7w3l.onrender.com/dashboard (passcode in my submission form)
 
 **See the trace:** in the dashboard, go to **Conversations** and pick your chat. Each message shows every step with its time, model, tokens and cost.
 

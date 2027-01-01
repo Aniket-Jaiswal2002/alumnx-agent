@@ -30,11 +30,13 @@ function SignIn({ onDone }: { onDone: () => void }) {
   }
   return (
     <form className="card signin" onSubmit={submit}>
-      <h1>Alumnx agent dashboard</h1>
+      <h1>Staff only</h1>
+      <p>This dashboard is for the Alumnx team. Enter the staff passcode.</p>
       <label htmlFor="passcode">Passcode</label>
       <input id="passcode" name="passcode" type="password" autoComplete="current-password" required autoFocus />
       {error && <p role="alert">{error}</p>}
       <button>Open dashboard</button>
+      <a href="/">Looking for the chat? Go to the assistant</a>
     </form>
   )
 }
@@ -43,6 +45,7 @@ export default function DashboardPage() {
   const [view, setView] = useState(read)
   const [days, setDays] = useState(7)
   const [locked, setLocked] = useState(false)
+  useEffect(() => { document.title = 'Alumnx staff dashboard' }, [])
   useEffect(() => {
     const update = () => setView(read())
     addEventListener('hashchange', update)
@@ -54,7 +57,7 @@ export default function DashboardPage() {
   return (
     <div className="dash">
       <header>
-        <h1>Alumnx agent</h1>
+        <h1>Alumnx staff dashboard</h1>
         <nav>{(Object.keys(TABS) as Tab[]).map((t) => (
           <a key={t} href={`#${t}`} aria-current={view.tab === t ? 'page' : undefined}>{TABS[t]}</a>
         ))}</nav>

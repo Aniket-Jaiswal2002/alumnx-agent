@@ -166,12 +166,13 @@ i.not_happy { background: repeating-linear-gradient(45deg, var(--series) 0 2px, 
 .signin input { min-height: 44px; padding: 0 12px; border: 1px solid var(--muted); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; font-size: 16px; }
 .signin button { min-height: 44px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
 .signin [role='alert'] { color: var(--bad); }
+.signin p { line-height: 1.45; } .signin a { padding: 8px 0; text-align: center; }
 
 @media (max-width: 767px) {
   .dash main { padding: 14px 12px 32px; }
   .dash header { gap: 8px; padding: 8px 12px; }
-  .dash header h1 { margin-right: auto; font-size: 16px; }
-  .dash header .tochat { padding: 0 4px; }
+  .dash header h1 { flex: 1 1 110px; font-size: 15px; line-height: 1.25; }
+  .dash header .tochat { padding: 0 2px; font-size: 15px; }
   .dash header select { max-width: 124px; padding: 0 4px; font-size: 14px; }
   .dash nav { order: 3; width: 100%; margin: 0; }
   .dash nav a { flex: 1; justify-content: center; padding: 0 6px; }
