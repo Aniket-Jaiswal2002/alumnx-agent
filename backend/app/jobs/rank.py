@@ -11,7 +11,7 @@ from ..privacy import redact
 from .portal import Job, JobsClient, JobsUnavailable
 from .request import PLACES, Ask, understand
 from .resume import BOARD_SKILLS, Profile, extract_profile
-from .words import false_claims, has_skill, lacks_skill, mentions, plain, shown_in
+from .words import Text, false_claims, has_skill, lacks_skill, mentions, plain, shown_in
 
 MAX_TO_RANK, SHOWN = 20, 5
 MIN_SCORE = 60  # below this a job is not shown. A short list is better than a padded one
@@ -130,7 +130,7 @@ def listed(names: list[str], word: str = "and") -> str:
 
 def proven(profile: Profile) -> str:
     """What may be claimed: skills found in the resume itself, and job titles. The summary is the model's own wording."""
-    return " , ".join([*profile.skills, *profile.roles])
+    return Text(" , ".join([*profile.skills, *profile.roles]))
 
 
 def blend(score: int, job: Job, profile: Profile | None) -> int:
@@ -138,7 +138,7 @@ def blend(score: int, job: Job, profile: Profile | None) -> int:
     score = min(max(score, 0), 100)
     if not profile:
         return score
-    has = " , ".join(profile.skills)  # a job title is no skill
+    has = Text(" , ".join(profile.skills))  # a job title is no skill
     found = sum(has_skill(has, s) for s in job.skills)
     total = round(0.7 * score + 30 * (found / len(job.skills) if job.skills else 0.5))  # not listed: neutral
     return total if found or any(mentions(job.title, s) for s in profile.skills) else min(total, NO_EVIDENCE)
@@ -152,7 +152,7 @@ def same_role(job: Job, profile: Profile) -> str:
 
 def related(job: Job, profile: Profile) -> bool:
     """One shared skill proves little: a social media job can ask for Python too. So it takes two, or the same role."""
-    has = " , ".join(profile.skills)
+    has = Text(" , ".join(profile.skills))
     return sum(has_skill(has, s) for s in job.skills) > 1 or bool(same_role(job, profile))
 
 
@@ -182,7 +182,7 @@ def own_words(skill: str, profile: Profile) -> str:
 
 def listing_reason(job: Job, request: str) -> str:
     """For a typed search: which of the words typed are really in the job's listing."""
-    listing = " , ".join((job.title, job.company, job.location, job.mode, *job.skills))
+    listing = Text(" , ".join((job.title, job.company, job.location, job.mode, *job.skills)))
     words = list(dict.fromkeys(w.strip(".-") for w in re.findall(r"[\w+#.-]+", request) if w.lower() not in FILLER and len(w) > 1))
     found = [w for w in words if mentions(listing, w)]
     if found:
@@ -208,7 +208,7 @@ def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills
         if re.search(r"\byou(r|rs|['’]ve)?\b", why, re.I):
             why = listing_reason(job, " ".join((ask.topic, *ask.places, ask.mode)))
         return make_card(job, relevant=True, why=why)
-    has, asks = proven(profile), " , ".join((job.title, *job.skills))
+    has, asks = proven(profile), Text(" , ".join((job.title, *job.skills)))
     claimed = [s for s in item.matched_skills if has_skill(has, s) and mentions(asks, s)]
     matched = [*claimed, *(s for s in job.skills if has_skill(has, s))] or [s for s in profile.skills if mentions(asks, s)]
     matched = list(dict.fromkeys(own_words(s, profile) for s in matched))[:6]
@@ -282,9 +282,10 @@ class Jobs:
             found = await self._board.search(looking, keywords, wide)
         except JobsUnavailable:
             return Reply(kind="jobs", content=BOARD_DOWN, trace={"answered_by": "fixed_reply", "jobs": trace | {"found": 0, "ranked": False, "shown": 0}})
+        also = also and Text(also)  # checked against every skill on the board
         if seen is not None:  # from here on, only what was really found in the file counts, now and in later messages
             seen += sorted({s for j in found for s in j.skills if shown_in(also, s)})
-            also = " , ".join(seen)
+            also = Text(" , ".join(seen))
         fitting = [j for j in found if ask.allows(j.location, j.mode)]
         if not fitting and any(p not in PLACES for p in ask.places):  # a place we don't know. Don't look there again in the next message
             trace["ask"] |= {"places": []}

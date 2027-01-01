@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 
 from app.chat import Chat, Classification, KBAnswer
+from app.jobs import words
 from app.jobs.portal import Job
 from app.jobs.rank import Jobs, Ranking, RankItem, blend, level, other_field, wrong_level
 from app.jobs.request import Ask, understand
@@ -577,3 +578,23 @@ def test_another_line_of_work_depends_on_the_resume():
     posting = Job(id="1", title="Digital Marketing Trainee", company="", location="", mode="", experience="", skills=(), url="")
     assert not other_field(posting, marketer)
     assert other_field(posting, marketer.model_copy(update={"skills": ["Python"], "roles": ["AI Engineer"]}))
+
+
+# --- the checks after ranking took 2 seconds on the live server
+
+def test_a_skill_name_is_worked_out_once():
+    words._short.cache_clear()
+    for _ in range(50):
+        has_skill("Python, RAG", "LLM APIs")
+    assert words._short.cache_info().misses < 400 < words._short.cache_info().hits
+
+
+def test_a_long_text_is_worked_out_once_and_never_kept(monkeypatch):
+    done, work = [], words._plain
+    monkeypatch.setattr(words, "_plain", lambda text: done.append(text) or work(text))
+    resume = words.Text("TESTPERSON built RAG assistants with Python. " * 20)
+    assert words.shown_in(resume, "Python") and words.shown_in(resume, "RAG") and not words.shown_in(resume, "Kafka")
+    assert sum(len(t) > 80 for t in done) == 1
+    words._short.cache_clear()
+    words.plain("TESTPERSON " * 20)
+    assert words._short.cache_info().currsize == 0  # the file is dropped once read, so no copy may stay in the cache

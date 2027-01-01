@@ -132,5 +132,6 @@ Answers vary a little between runs of the same code.
 | 1 Jan, 10:53 | 7 of 8 | The model left out a job that should be a partial match. It now scores every job, and the code decides what is shown |
 | 1 Jan, 10:55 | 8 of 8 | |
 | 1 Jan, 10:56 | 8 of 8 | Same version again, to check that it is steady |
+| 1 Jan, 11:34 | 8 of 8 | The checks after ranking took up to 2 seconds on the live server. Each skill name is now worked out once |
 
 **Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 31 of 33 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

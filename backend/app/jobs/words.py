@@ -1,5 +1,6 @@
 """Compares skill names that are written in different ways."""
 import re
+from functools import cached_property, lru_cache
 
 SAME = {
     "genai": "generative ai", "ml": "machine learning", "postgres": "postgresql", "k8s": "kubernetes", "golang": "go", "llm": "llms",
@@ -38,8 +39,27 @@ SPELLED = {
 }
 
 
+class Text(str):
+    """A long text that is checked for many skills. Its plain form is worked out once and goes away with it."""
+
+    @cached_property
+    def plain(self) -> str:
+        return _plain(str(self))
+
+
 def plain(text: str) -> str:
     """One spelling for a skill: ReactJS and React.js are react, LLM APIs is llms api."""
+    if isinstance(text, Text):
+        return text.plain
+    return _short(text) if len(text) <= 80 else _plain(text)  # never cache a long text: it can be a resume
+
+
+@lru_cache(maxsize=4096)
+def _short(text: str) -> str:
+    return _plain(text)
+
+
+def _plain(text: str) -> str:
     words = [w.strip(".&") for w in re.findall(r"[a-z0-9+#.&]+", text.lower())]
     words = [SAME.get(w) or re.sub(r"(?<=\w{2})\.?js$", "", w) for w in words]
     text = " ".join(words)
@@ -95,4 +115,5 @@ def false_claims(why: str, title: str, skills, proven: str) -> list[str]:
     first = re.split(r" [-–(]|\(|,", title)[0]
     for name in (title, *([] if any(plain(first) == plain(s) for s in every) else [first])):  # "Java (Spring Boot) Developer" begins with a skill
         why = re.sub(re.escape(name.strip()), " ", why, flags=re.I) if name.strip() else why
+    why = Text(why)
     return [s for s in every if in_text(why, s) and not mentions(proven, s)]
