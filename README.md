@@ -76,6 +76,7 @@ The dashboard link is hidden from end users; staff open `/dashboard` directly.
 ## Known limits
 
 - **Contact details can slip through** if they are written in an unusual way. Names and employers are not removed.
+- **Scanned (image-only) PDFs aren't supported;** the app asks for a text PDF or Word file.
 - **The job board's "Fresher" label is unreliable:** it is also used when no level was given. The job title decides instead, so a level can still be wrong.
 - **Free hosting:** Render can restart the app at any time, so a reply may be slow or need a second try. Chats are saved in Postgres and survive.
 - **The figure check covers numbers, not words:** a wrong claim without a figure is only held back by the quotes and the prompt.
