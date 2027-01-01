@@ -336,3 +336,18 @@ test('a job picked without a resume says Relevant and shows no score', async () 
   expect(await screen.findByText('Relevant')).toBeInTheDocument()
   expect(screen.queryByText(/% match/)).not.toBeInTheDocument()
 })
+
+test('partial matches are folded away under the strong ones and clearly labelled', async () => {
+  const half = { ...JOB, title: 'ML Engineer', url: 'https://alumnx.com/jobs/j2', score: 52, partial: true, gap: 'Kafka' }
+  vi.mocked(fetch).mockImplementation(async (_, init) => json(init?.method === 'POST' ? { ...JOBS, id: 'c1', content: 'Only 1 strong match right now.', jobs: [JOB, half] } : []))
+  render(<ChatPage />)
+  await upload(resume)
+  const strong = await screen.findByRole('list', { name: 'Jobs' })
+  expect(strong).toHaveTextContent('85% match')
+  expect(strong).not.toHaveTextContent('ML Engineer')
+  const summary = screen.getByText('Show partial matches (1)')
+  expect(summary.closest('details')).not.toHaveAttribute('open')
+  await userEvent.click(summary)
+  const partial = screen.getByRole('list', { name: 'Partial matches' })
+  for (const text of ['ML Engineer', 'Partial match · 52%', 'Gap: Kafka']) expect(partial).toHaveTextContent(text)
+})

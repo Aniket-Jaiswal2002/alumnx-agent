@@ -13,7 +13,7 @@ export default function JobCard({ job }: { job: Job }) {
           <h3>{job.title}</h3>
           {job.company && <p className="company">{job.company}</p>}
         </div>
-        {job.score !== null && <span className={`match ${strength(job.score)}`}>{job.score}% match</span>}
+        {job.score !== null && <span className={`match ${strength(job.score)}`}>{job.partial ? `Partial match · ${job.score}%` : `${job.score}% match`}</span>}
         {job.relevant && <span className="match good">Relevant</span>}
       </div>
       {facts.length > 0 && <p className="facts">{facts.map((f) => <span key={f}>{f}</span>)}</p>}

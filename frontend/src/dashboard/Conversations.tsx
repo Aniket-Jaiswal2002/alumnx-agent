@@ -50,7 +50,7 @@ export function TraceCard({ trace: t, open }: { trace: Trace; open: boolean }) {
         <dt>Category</dt><dd>{say(CATEGORIES, t.category)}</dd>
         <dt>Feedback</dt><dd>{t.feedback ? <span className="who human">Human provided: {MOODS[t.feedback]}</span> : 'No button pressed'}</dd>
         <dt>Answered by</dt><dd>{answeredBy(t)}</dd>
-        {t.jobs && <><dt>Jobs</dt><dd>{t.jobs.used_resume ? 'Searched with the resume profile' : 'Searched without a resume'} and “{t.jobs.keywords.join('”, “')}”. Found {t.jobs.found}, showed {t.jobs.shown}{t.jobs.ranked ? '' : ', not ranked because no model could'}</dd></>}
+        {t.jobs && <><dt>Jobs</dt><dd>{t.jobs.used_resume ? 'Searched with the resume profile' : 'Searched without a resume'} and “{t.jobs.keywords.join('”, “')}”. Found {t.jobs.found}, showed {t.jobs.shown}{t.jobs.partial ? ` and ${t.jobs.partial} partial` : ''}{t.jobs.ranked ? '' : ', not ranked because no model could'}</dd></>}
         <dt>Fallback</dt>
         <dd>{switched.length === 0 ? 'None' : switched.map((s, i) => s.type === 'switch' && (
           <div key={i}>{source(s.from_model, s.from_provider)} → {source(s.to_model!, s.to_provider)}: {say(REASONS, s.reason)}</div>

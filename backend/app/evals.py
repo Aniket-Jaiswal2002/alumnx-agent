@@ -128,17 +128,28 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
     return "passed", ""
 
 
-LOWEST, FULL = 60, 5  # written here too, so a change in the app alone fails the test
+LOWEST, LOWEST_PARTIAL, FULL = 60, 45, 5  # written here too, so a change in the app alone fails the test
 
 
 def padding(case: dict, cards: list[dict], content: str) -> str:
     """What is wrong with a list that should hold strong matches only, and say so when there are few."""
-    if low := next((c for c in cards if c["score"] is not None and c["score"] < LOWEST), None):
+    strong, half = [c for c in cards if not c.get("partial")], [c for c in cards if c.get("partial")]
+    if low := next((c for c in strong if c["score"] is not None and c["score"] < LOWEST), None):
         return f'"{low["title"]}" scores {low["score"]}, below {LOWEST}'
+    if odd := next((c for c in half if not LOWEST_PARTIAL <= c["score"] < LOWEST), None):
+        return f'"{odd["title"]}" is called a partial match at {odd["score"]}'
+    if len(half) > 2:
+        return "It offers more than 2 partial matches"
+    if half and len(strong) > 2:
+        return f"It offers partial matches next to {len(strong)} strong ones"
+    if cards != strong + half:
+        return "A strong match comes after a partial one"
     if bad := next((c for c in cards if c["url"].rsplit("/", 1)[-1] in case.get("must_not_be_shown", [])), None):
         return f'"{bad["title"]}" should not be shown'
-    if 0 < len(cards) < FULL and not re.search(rf"\bOnly {len(cards)} strong (\w+ )?match", content):
-        return f"The reply does not say there is only {len(cards)}"
+    if 0 < len(strong) < FULL and not re.search(rf"\bOnly {len(strong)} strong (\w+ )?match", content):
+        return f"The reply does not say there is only {len(strong)}"
+    if lost := [i for i in case.get("must_be_partial", []) if i not in {c["url"].rsplit("/", 1)[-1] for c in half}]:
+        return f"{lost[0]} is not offered as a partial match"
     return ""
 
 

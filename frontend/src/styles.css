@@ -130,6 +130,11 @@ a { color: var(--link); font-weight: 600; text-decoration: none; }
 .match.strong { background: var(--accent); color: #fff; }
 .match.good { background: var(--chip); color: var(--chip-text); }
 .match.partial { background: var(--field); color: var(--text); }
+.partials summary { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
+.partials summary::-webkit-details-marker { display: none; }
+.partials summary::before { content: ''; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.partials[open] summary::before { transform: rotate(45deg); }
+.partials .jobs { margin-top: 0; }
 .job .facts { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 14px; }
 .skills { display: flex; flex-wrap: wrap; gap: 5px; }
 .skills span { padding: 2px 9px; border-radius: 5px; background: var(--chip); color: var(--chip-text); font-size: 13px; }

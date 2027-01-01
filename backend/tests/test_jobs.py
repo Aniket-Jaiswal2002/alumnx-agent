@@ -252,7 +252,7 @@ async def test_a_reason_that_claims_a_missing_skill_is_replaced(app, make):
 async def test_checked_skills_decide_between_close_scores(app, make):
     """The model's own scores change a little from run to run. How many of the listed skills the person has does not."""
     reply = await recommend(app, make, [item(1, 80), item(2, 75), item(3, 78)], job(1, skills=("Go", "Kafka", "Python", "Java")), job(2, skills=("Python", "RAG")), job(3, skills=()))
-    assert [j["title"] for j in reply.jobs] == ["AI Engineer 2", "AI Engineer 1"]  # 3 lists no skills, so nothing shows a match
+    assert [(j["title"], j["partial"]) for j in reply.jobs] == [("AI Engineer 2", False), ("AI Engineer 1", False), ("AI Engineer 3", True)]  # 3 lists no skills, so nothing shows a match
 
 
 async def test_weak_matches_and_wrong_levels_are_dropped(app, make):
@@ -260,7 +260,7 @@ async def test_weak_matches_and_wrong_levels_are_dropped(app, make):
         app, make, [item(1, 39), item(2, 95), item(3, 95), item(4, 70)],
         job(1), job(2, experience="10+ yrs"), job(3, title="AI Intern", experience="Fresher"), job(4, experience="Fresher"),
     )
-    assert [j["title"] for j in reply.jobs] == ["AI Engineer 4"]  # a bare "Fresher" often means nobody filled it in
+    assert [(j["title"], j["partial"]) for j in reply.jobs] == [("AI Engineer 4", False), ("AI Engineer 1", True)]  # a wrong level is not even a partial match. A bare "Fresher" often means nobody filled it in
 
 
 async def test_a_fresher_is_not_shown_a_head_of_technology_job(app, make):
@@ -316,7 +316,7 @@ async def test_the_dashboard_explains_a_job_reply(app, client, make):
     chat_id, _ = await upload(client)
     await client.post("/api/dashboard/login", json={"passcode": "open"})
     [m] = (await client.get(f"/api/dashboard/conversations/{chat_id}")).json()["messages"]
-    assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "used_resume": True, "ask": {"topic": "", "places": [], "mode": ""}}
+    assert m["jobs"] == {"keywords": ["AI Engineer", "Python", "FastAPI", "RAG"], "found": 2, "ranked": True, "shown": 1, "partial": 0, "used_resume": True, "ask": {"topic": "", "places": [], "mode": ""}}
     assert [s["stage"] for s in m["steps"]] == ["resume_extract", "rerank"]
 
 

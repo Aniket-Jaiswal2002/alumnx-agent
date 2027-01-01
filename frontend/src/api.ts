@@ -2,6 +2,7 @@
 export type Source = { id: string; title: string; quote?: string }
 export type Job = {
   title: string; company: string; location: string; mode: string; experience: string; url: string
+  partial?: boolean // scores 45 to 59, shown apart from the strong ones
   relevant?: boolean // picked for the words typed, with no resume to score against
   score: number | null; matched_skills: string[]; gap: string; why: string
 }
@@ -94,7 +95,7 @@ export type Check = { result: 'passed' | 'blocked' | 'declined'; reason: string;
 export type Budget = {
   budget_usd: number; spent_usd: number; left_usd: number; stop_at_usd: number; stopped: boolean; source: string; checked_at: string | null
 }
-export type JobSearch = { keywords: string[]; found: number; ranked: boolean; shown: number; used_resume: boolean }
+export type JobSearch = { keywords: string[]; found: number; ranked: boolean; shown: number; partial?: number; used_resume: boolean }
 export type Search = { query: string; by: string; chunks: { id: string; path: string; vector_rank: number | null; keyword_rank: number | null }[] }
 export type Trace = Counts & {
   id: string; at: string; question: string; reply: string; kind: string; category: string | null; feedback?: Feedback | null; sources: Source[]

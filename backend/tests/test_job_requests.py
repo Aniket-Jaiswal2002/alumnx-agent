@@ -4,7 +4,8 @@ from uuid import uuid4
 import pytest
 
 from app.chat import Chat, Classification, KBAnswer
-from app.jobs.rank import Jobs, Ranking, RankItem, blend, level, wrong_level
+from app.jobs.portal import Job
+from app.jobs.rank import Jobs, Ranking, RankItem, blend, level, other_field, wrong_level
 from app.jobs.request import Ask, understand
 from app.jobs.resume import Profile
 from app.jobs.words import false_claims, has_skill, lacks_skill
@@ -52,7 +53,8 @@ def talk(app, client, pool):
 
 
 def titles(reply):
-    return [j["title"] for j in reply["jobs"]]
+    """The strong ones."""
+    return [j["title"] for j in reply["jobs"] if not j["partial"]]
 
 
 ENTRY = {"experience": "0-2 yrs"}
@@ -385,7 +387,7 @@ async def test_weak_jobs_never_pad_the_list(talk):
 async def test_sixty_is_the_lowest_score_shown(talk, monkeypatch, score, shown):
     monkeypatch.setattr("app.jobs.rank.blend", lambda *_: score)
     [up], _ = await talk(Board(job(1, **ENTRY)), [READ, ranked((1, 90, []))])
-    assert len(up["jobs"]) == shown
+    assert len(titles(up)) == shown
 
 
 async def test_five_strong_jobs_are_not_called_few(talk):
@@ -480,7 +482,7 @@ async def reply_to(jobs, ask, profile):
     found = Jobs(None, Board(), Remembers(None))
 
     async def cards(*_):
-        return [{}] * jobs, True
+        return [{"partial": False}] * jobs, True
     found._rank, found._board = cards, Board(job(1, location="Delhi, Pune", mode="remote", **ENTRY))
     return (await found.recommend(profile, ask)).content
 
@@ -497,3 +499,81 @@ async def reply_to(jobs, ask, profile):
 ])
 async def test_every_reply_reads_well(jobs, ask, resume, says):
     assert await reply_to(jobs, ask, READ if resume else None) == says
+
+
+# --- partial matches, only when fewer than three jobs are strong
+
+FITS = {"skills": ("Python", "RAG"), **ENTRY}
+HALF = {"skills": ("Python", "RAG", "Kafka", "Scala", "Go"), **ENTRY}  # two of five: 12 points of 30
+
+
+def split(reply):
+    return [j["title"] for j in reply["jobs"] if not j["partial"]], [(j["title"], j["score"], j["gap"]) for j in reply["jobs"] if j["partial"]]
+
+
+async def test_a_short_list_also_offers_up_to_two_partial_matches(talk):
+    board = Board(job(1, **FITS), *(job(n, **HALF) for n in (2, 3, 4)))
+    [up], _ = await talk(board, [READ, ranked((2, 60, ["Kafka"]), (1, 90, []), (3, 65, []), (4, 55, ["Scala"]))])
+    strong, partial = split(up)
+    assert strong == ["AI Engineer 1"] and up["jobs"][0]["partial"] is False  # strong ones first
+    assert partial == [("AI Engineer 3", 58, "Kafka, Scala"), ("AI Engineer 2", 54, "Kafka, Scala")]  # the gap is filled in when the model left it out
+    assert up["content"].endswith("Only 1 strong match right now.")
+
+
+async def test_three_strong_matches_need_no_partial_ones(talk):
+    [up], _ = await talk(Board(*(job(n, **FITS) for n in (1, 2, 3)), job(4, **HALF)), [READ, ranked(*((n, 90, []) for n in (1, 2, 3)), (4, 60, []))])
+    assert split(up) == (["AI Engineer 1", "AI Engineer 2", "AI Engineer 3"], [])
+
+
+@pytest.mark.parametrize("total, shown", [(44, 0), (45, 1), (59, 1)])
+async def test_partial_means_45_to_59(talk, monkeypatch, total, shown):
+    monkeypatch.setattr("app.jobs.rank.blend", lambda *_: total)
+    [up], _ = await talk(Board(job(1, **HALF)), [READ, ranked((1, 60, []))])
+    assert len(split(up)[1]) == shown and split(up)[0] == []
+
+
+@pytest.mark.parametrize("title, skills", [
+    ("Social Media Intern (AI Content)", ()), ("Social Media Intern (AI Content)", ("Python", "Canva", "Copywriting")), ("Product Designer", ()), ("Sales Executive", ("Python", "Cold Calling")),
+])
+async def test_an_unrelated_role_is_never_a_partial_match(talk, monkeypatch, title, skills):
+    monkeypatch.setattr("app.jobs.rank.blend", lambda *_: 55)
+    [up], _ = await talk(Board(job(1, title=title, skills=skills, **ENTRY)), [READ, ranked((1, 60, []))])
+    assert up["jobs"] == []
+
+
+async def test_the_same_role_with_no_skills_listed_says_so(talk):
+    [up], _ = await talk(Board(job(1, title="AI Engineer – FDE", skills=(), **ENTRY)), [READ, ranked((1, 90, []))])
+    [card] = up["jobs"]
+    assert card["partial"] and card["score"] == 50 and card["why"] == "It is an AI Engineer role, but the listing names no skills, so check its details."
+
+
+async def test_only_partial_matches_are_announced(talk):
+    [up, place], _ = await talk(Board(job(1, location="Pune, India", **HALF)), [READ, ranked((1, 60, [])), sorted_as("Pune", True), ranked((1, 60, []))], "Only in Pune")
+    assert up["content"].endswith("No strong matches right now, but there is 1 partial match below.")
+    assert place["content"] == "No strong matches in Pune right now, but there is 1 partial match below."
+
+
+async def test_no_partial_matches_without_a_resume(talk):
+    [found], _ = await talk(Board(job(1, **HALF)), [sorted_as("Python", False), ranked((1, 50, []))], "Find Python jobs", resume=False)
+    assert found["jobs"] == []
+
+
+@pytest.mark.parametrize("title, other", [
+    ("Social Media Intern (AI Content)", True), ("Sales Executive - AI Products", True), ("UI/UX Designer", True), ("HR Recruiter (AI Hiring)", True), ("Content Writer, AI", True), ("Digital Marketing Trainee", True),
+    ("AI Engineer – Marketing", False), ("Sales Engineer", False), ("Machine Learning Engineer", False), ("System Design Trainee", False), ("Trainee - AI (Freshers)", False),
+])
+async def test_another_line_of_work_is_never_shown_however_high_it_scores(talk, title, other):
+    [up], _ = await talk(Board(job(1, title=title, **FITS)), [READ, ranked((1, 95, []))])
+    assert len(up["jobs"]) == (0 if other else 1)
+
+
+async def test_another_line_of_work_is_shown_when_asked_for(talk):
+    [_, found], _ = await talk(Board(job(1, title="UI/UX Designer", **FITS)), [READ, sorted_as("UI/UX Designer", True), ranked((1, 95, []))], "Find UI/UX designer jobs")
+    assert len(found["jobs"]) == 1
+
+
+def test_another_line_of_work_depends_on_the_resume():
+    marketer = Profile(skills=["Digital Marketing", "Canva"], years_experience=1, roles=["Marketing Executive"], qualifications=[], summary="")
+    posting = Job(id="1", title="Digital Marketing Trainee", company="", location="", mode="", experience="", skills=(), url="")
+    assert not other_field(posting, marketer)
+    assert other_field(posting, marketer.model_copy(update={"skills": ["Python"], "roles": ["AI Engineer"]}))

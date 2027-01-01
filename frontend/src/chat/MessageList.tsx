@@ -44,10 +44,18 @@ function Asked({ text, at, answered }: { text: string; at: string; answered: boo
 
 function ReplyBubble({ reply }: { reply: Reply }) {
   const { usage } = reply
+  const strong = reply.jobs.filter((j) => !j.partial)
+  const partial = reply.jobs.filter((j) => j.partial)
   return (
     <article className="bubble in">
       <p>{withLinks(reply.content)}</p>
-      {reply.jobs.length > 0 && <ul className="jobs" aria-label="Jobs">{reply.jobs.map((j) => <JobCard key={j.url} job={j} />)}</ul>}
+      {strong.length > 0 && <ul className="jobs" aria-label="Jobs">{strong.map((j) => <JobCard key={j.url} job={j} />)}</ul>}
+      {partial.length > 0 && (
+        <details className="partials">
+          <summary>Show partial matches ({partial.length})</summary>
+          <ul className="jobs" aria-label="Partial matches">{partial.map((j) => <JobCard key={j.url} job={j} />)}</ul>
+        </details>
+      )}
       <Sources sources={reply.sources} />
       <footer>
         {usage.tokens > 0 && (

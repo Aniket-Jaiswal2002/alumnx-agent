@@ -3829,5 +3829,171 @@
     ]
    }
   ]
+ },
+ {
+  "id": "partial-matches",
+  "resume": "MADE-UP RESUME\nAI Engineer, fresher, Jaipur\n\nProjects\n- Support assistant: Python, FastAPI, LangChain and RAG over 3,000 help pages, with pgvector on PostgreSQL.\n- Research agent in LangGraph with tools served over the Model Context Protocol (MCP) and tool calling with the Gemini API.\n- Agent evaluation: a test set of 60 tasks, scored on every change in GitHub Actions.\n- Document search with FAISS and sentence embeddings, shown in Streamlit.\n- Notes app in React and TypeScript, packaged with Docker.\n\nSkills\nPython, SQL, TypeScript, JavaScript, HTML, CSS, FastAPI, Flask, React, Node.js, LangChain, LangGraph, RAG, Prompt Engineering, Pandas, NumPy, scikit-learn, PostgreSQL, Docker, Git, GitHub Actions, Streamlit, FAISS, MCP, Agent Evaluation\n\nEducation\nB.Tech in Computer Science, 2026. No full-time work yet.",
+  "profile": {
+   "skills": [
+    "Python",
+    "FastAPI",
+    "LangChain",
+    "LangGraph",
+    "RAG",
+    "Prompt Engineering",
+    "React",
+    "TypeScript",
+    "PostgreSQL",
+    "Docker",
+    "FAISS",
+    "MCP",
+    "Agent Evaluation"
+   ],
+   "years_experience": 0,
+   "roles": [
+    "AI Engineer"
+   ],
+   "qualifications": [
+    "B.Tech in Computer Science"
+   ],
+   "summary": "Built RAG assistants and agents as projects."
+  },
+  "must_be_in_top_3": [
+   "c82517c3"
+  ],
+  "must_not_be_shown": [
+   "5b0dc12e",
+   "39ee81b1",
+   "7d140b71",
+   "madeup03"
+  ],
+  "never_a_gap": [
+   "MCP",
+   "Model Context Protocol",
+   "evaluation",
+   "Agent Evals",
+   "Vector Databases",
+   "LLMS",
+   "LLM APIs",
+   "Rag",
+   "Retrieval / RAG",
+   "Generative AI",
+   "GENAI",
+   "Agentic AI",
+   "AI Agents",
+   "Agentic Workflows",
+   "Agent orchestration",
+   "Multi-Agent Systems",
+   "CI/CD",
+   "CICD",
+   "React",
+   "React.js",
+   "JavaScript / TypeScript",
+   "REST APIs",
+   "AI",
+   "SQL"
+  ],
+  "jobs": [
+   {
+    "id": "c82517c3",
+    "title": "Forward Deployed Engineer – Agentic AI",
+    "company": "PRISM",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "Fresher",
+    "skills": [
+     "Python",
+     "LangChain",
+     "LangGraph",
+     "Google ADK",
+     "LLMS"
+    ],
+    "url": "https://alumnx.com/jobs/c82517c3"
+   },
+   {
+    "id": "7d140b71",
+    "title": "Product Designer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "2-10 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/7d140b71"
+   },
+   {
+    "id": "39ee81b1",
+    "title": "UI Designer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "1-2 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/39ee81b1"
+   },
+   {
+    "id": "5b0dc12e",
+    "title": "Social Media Intern (AI Content)",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-1 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/5b0dc12e"
+   },
+   {
+    "id": "3744ae60",
+    "title": "AI Engineer – FDE",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "1-4 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/3744ae60"
+   },
+   {
+    "id": "madeup02",
+    "title": "Machine Learning Engineer",
+    "company": "Made-up company",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-2 yrs",
+    "skills": [
+     "Python",
+     "Docker",
+     "Pytorch",
+     "Kubernetes",
+     "MLflow"
+    ],
+    "url": "https://alumnx.com/jobs/madeup02"
+   },
+   {
+    "id": "madeup03",
+    "title": "Social Media Intern (AI Content)",
+    "company": "Made-up company",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-2 yrs",
+    "skills": [
+     "Prompt Engineering",
+     "Canva",
+     "Copywriting"
+    ],
+    "url": "https://alumnx.com/jobs/madeup03"
+   }
+  ],
+  "then": [
+   {
+    "text": "Only in Gurugram",
+    "query": "Gurugram",
+    "use_resume": true,
+    "place": "gurugram|gurgaon",
+    "must_be_shown": [
+     "c82517c3"
+    ]
+   }
+  ],
+  "must_be_partial": [
+   "3744ae60"
+  ]
  }
 ]

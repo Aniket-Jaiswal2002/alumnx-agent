@@ -166,3 +166,18 @@ def test_the_reversed_plan_answer_fails():
     question = next(q for q in load_questions() if q["id"] == "plan-which-one")
     assert score(question, reply("The Standard plan has mock interviews. Placement Support does not.", ["S3.1"]))[0] != "passed"
     assert score(question, reply("The plan with Placement Support has mock interviews. The Standard plan does not include them.", ["S3.3"]))[0] == "passed"
+
+
+def test_partial_matches_are_checked_too():
+    case = FRESHER | {"must_not_be_shown": ["bad"], "must_be_partial": ["half"]}
+    strong = {"title": "s", "score": 80, "partial": False, "gap": "", "url": "https://alumnx.com/jobs/s"}
+    half = strong | {"title": "h", "score": 50, "partial": True, "url": "https://alumnx.com/jobs/half"}
+    says = "Only 1 strong match right now."
+    assert evals.padding(case, [strong, half], says) == ""
+    assert "not offered" in evals.padding(case, [strong], says)
+    assert "44" in evals.padding(case, [strong, half | {"score": 44}], says)
+    assert "60" in evals.padding(case, [strong, half | {"score": 60}], says)
+    assert "more than 2" in evals.padding(case, [strong, half, half, half], says)
+    assert "after" in evals.padding(case, [half, strong], says)
+    assert "3 strong" in evals.padding(case, [strong] * 3 + [half], "Only 3 strong matches right now.")
+    assert "should not" in evals.padding(case, [strong, half | {"url": "https://alumnx.com/jobs/bad"}], says)

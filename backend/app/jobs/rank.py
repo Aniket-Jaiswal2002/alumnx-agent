@@ -15,13 +15,14 @@ from .words import false_claims, has_skill, lacks_skill, mentions, plain, shown_
 
 MAX_TO_RANK, SHOWN = 20, 5
 MIN_SCORE = 60  # below this a job is not shown. A short list is better than a padded one
+FEW, PARTIAL, MIN_PARTIAL = 3, 2, 45  # with fewer than 3 strong jobs, up to 2 from 45 to 59 are offered apart, as partial matches
 NO_EVIDENCE = 50  # the most a job can score when none of its skills are in the resume
 BOARD_DOWN = "Alumnx Jobs isn't responding right now. Please try again shortly."
 BROWSE = "browse everything at https://alumnx.com/jobs."
 NOT_A_RESUME = "That file doesn't look like a resume, so I didn't search with it. Please upload a resume as a PDF or Word file."
 BUSY = "My AI models are busy, so I couldn't read your resume. Please try again a little later."
 
-RANK_PROMPT = """You match one person to jobs from a job board. Judge every job, then return the best 6 at most, leaving out poor fits.
+RANK_PROMPT = """You match one person to jobs from a job board. Judge every job, then return the 6 that fit best, or all of them if there are 6 or fewer. Give a poor fit a low score instead of leaving it out.
 
 score, 0 to 100, is how well the job fits the person in RESUME, whatever the request says:
 - 60 points for skills: how many of the job's main skills the person has.
@@ -65,6 +66,7 @@ class JobCard(BaseModel):
     experience: str
     url: str
     score: int | None = None  # only against a resume
+    partial: bool = False  # under MIN_SCORE. Shown apart from the strong ones
     relevant: bool = False  # picked for the words typed, with no resume to score against
     matched_skills: list[str] = []
     gap: str = ""
@@ -142,6 +144,36 @@ def blend(score: int, job: Job, profile: Profile | None) -> int:
     return total if found or any(mentions(job.title, s) for s in profile.skills) else min(total, NO_EVIDENCE)
 
 
+def same_role(job: Job, profile: Profile) -> str:
+    """The person's own role, if the title names it: "AI Engineer" in "AI Engineer – FDE". One word such as "Engineer" is not enough."""
+    roles = (" ".join(STARTER.sub(" ", r).split()) for r in profile.roles)
+    return next((r for r in roles if len(r.split()) > 1 and mentions(job.title, r)), "")
+
+
+def related(job: Job, profile: Profile) -> bool:
+    """One shared skill proves little: a social media job can ask for Python too. So it takes two, or the same role."""
+    has = " , ".join(profile.skills)
+    return sum(has_skill(has, s) for s in job.skills) > 1 or bool(same_role(job, profile))
+
+
+# Lines of work that have little to do with building software. "AI" in the title, or one shared skill, doesn't change that.
+OTHER_FIELDS = tuple(re.compile(rf"\b({words})\b", re.I) for words in (
+    "social media|(digital |content |product )?marketing|marketer|seo|brand|content (writer|creator|strategist)|copywriter|copywriting",
+    "sales|business development|telecaller|inside sales",
+    "designer|(graphic|ui|ux|ui/ux|visual|product|interior|fashion) design",
+    "hr|human resources|recruiter|recruitment|talent acquisition",
+))
+TECHNICAL = re.compile(r"\b(engineer|engineering|developer|programmer|scientist|analyst|architect|sde|data)\b", re.I)
+
+
+def other_field(job: Job, profile: Profile, topic: str = "") -> bool:
+    """A job in another line of work, unless the resume or the search names that line of work."""
+    if TECHNICAL.search(job.title):
+        return False
+    known = f"{proven(profile)} , {topic}"
+    return any(field.search(job.title) and not field.search(known) for field in OTHER_FIELDS)
+
+
 def own_words(skill: str, profile: Profile) -> str:
     """The skill as the resume has it: "RAG" for the board's "Rag", and "FAISS" for its "Vector Databases"."""
     same = (p for p in profile.skills if plain(p) == plain(skill))
@@ -167,7 +199,7 @@ def make_card(job: Job, **ranked) -> dict:
 PRAISE = re.compile(r"\b(strong|great|ideal|excellent|perfect) (candidate|fit|match)\b", re.I)
 
 
-def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills: set[str], ask: Ask, also: str | None = "") -> dict:
+def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills: set[str], ask: Ask, also: str | None = "", partial: bool = False) -> dict:
     """Keeps only skills that are in the resume and the job, a gap that is in neither the profile nor the file, and a reason that claims nothing more.
 
     also is what else the resume mentions. None means it was never checked, so no gap can be trusted."""
@@ -180,14 +212,17 @@ def checked_card(item: RankItem, job: Job, profile: Profile | None, known_skills
     claimed = [s for s in item.matched_skills if has_skill(has, s) and mentions(asks, s)]
     matched = [*claimed, *(s for s in job.skills if has_skill(has, s))] or [s for s in profile.skills if mentions(asks, s)]
     matched = list(dict.fromkeys(own_words(s, profile) for s in matched))[:6]
-    missing = dict.fromkeys(item.missing_skills) if also is not None else ()
+    missing = dict.fromkeys((*item.missing_skills, *(job.skills if partial else ()))) if also is not None else ()  # a partial match always says what is missing
     gap = [s for s in missing if mentions(" , ".join(job.skills), s) and lacks_skill(has, s) and not has_skill(also, s)]
     if PRAISE.search(why) or false_claims(why, job.title, known_skills, has):
         if matched:
             why = f"It uses your skills in {listed(matched[:3])}."
         else:
             why = listing_reason(job, ask.topic) if ask.topic else f"It is close to your work as {(profile.roles or ['you do now'])[0]}."
-    return make_card(job, score=blend(item.score, job, profile), matched_skills=matched, gap=", ".join(gap[:2]), why=why)
+    if partial and not job.skills:
+        role = same_role(job, profile)
+        why = f"It is {'an' if role[0].lower() in 'aeiou' else 'a'} {role} role, but the listing names no skills, so check its details."
+    return make_card(job, score=blend(item.score, job, profile), partial=partial, matched_skills=matched, gap=", ".join(gap[:2]), why=why)
 
 
 def keywords_for(profile: Profile | None, request: str) -> list[str]:
@@ -255,16 +290,19 @@ class Jobs:
             trace["ask"] |= {"places": []}
         if profile:
             roles, has = " , ".join(profile.roles), proven(profile)
-            fitting = [j for j in fitting if not wrong_level(j, profile.years_experience, NOT_SENIOR.sub(" ", said), roles)]
+            fitting = [j for j in fitting if not wrong_level(j, profile.years_experience, NOT_SENIOR.sub(" ", said), roles) and not other_field(j, profile, ask.topic)]
             if len(fitting) > MAX_TO_RANK:  # keep what they asked for, then the ones with the most skills in common
                 words = [w for w in plain(ask.topic).split() if w not in FILLER]
                 fitting.sort(key=lambda j: (-sum(mentions(" , ".join((j.title, *j.skills)), w) for w in words), -sum(has_skill(has, s) for s in j.skills)))
         fitting = fitting[:MAX_TO_RANK]
         cards, ranked = await self._rank(profile, ask, said, also, fitting, call) if fitting else ([], True)
-        n = len(cards)
+        half = sum(c["partial"] for c in cards)
+        n = len(cards) - half  # the strong ones
         mode, where = f"{ask.mode} " if ask.mode else "", f" in {listed(list(ask.places), 'or')}" if ask.places else ""
         typed = " for your search" if ask.topic or not profile else ""
-        if not n:
+        if not n and half:
+            content = f"No strong {mode}matches{f' for {ask.topic}' if ask.topic else ''}{where} right now, but there {'is 1 partial match' if half == 1 else f'are {half} partial matches'} below."
+        elif not n:
             content = f"No strong {mode}matches{f' for {ask.topic}' if ask.topic else ''}{where} right now. {next_step(ask, profile)}, or {BROWSE}"
         elif not ranked:
             content = "I couldn't rank these right now, so they are in the job board's own order:"
@@ -277,7 +315,7 @@ class Jobs:
         if n and ranked and not profile:
             content += f" Upload your resume to see how well {'it fits' if n == 1 else 'each one fits'} you."
         return Reply(kind="jobs", content=content, jobs=cards, trace={
-            "answered_by": "model" if ranked and fitting else "job_board", "jobs": trace | {"found": len(found), "ranked": ranked, "shown": n},
+            "answered_by": "model" if ranked and fitting else "job_board", "jobs": trace | {"found": len(found), "ranked": ranked, "shown": n, "partial": half},
         })
 
     async def _rank(self, profile: Profile | None, ask: Ask, said: str, also: str | None, jobs: list[Job], call: dict) -> tuple[list[dict], bool]:
@@ -299,4 +337,7 @@ class Jobs:
                 best[item.job_id] = item
         total = {id: blend(i.score, by_id[id], profile) for id, i in best.items()}
         top = sorted((i for i in best.values() if total[i.job_id] >= MIN_SCORE), key=lambda i: -total[i.job_id])[:SHOWN]
-        return [checked_card(i, by_id[i.job_id], profile, skills, ask, also) for i in top], True
+        half = []
+        if profile and len(top) < FEW:
+            half = sorted((i for i in best.values() if MIN_PARTIAL <= total[i.job_id] < MIN_SCORE and related(by_id[i.job_id], profile)), key=lambda i: -total[i.job_id])[:PARTIAL]
+        return [checked_card(i, by_id[i.job_id], profile, skills, ask, also, partial=p) for group, p in ((top, False), (half, True)) for i in group], True

@@ -75,7 +75,7 @@ async def main() -> None:
             if outcome == "passed":
                 outcome, problem = result
             lines += [f"  {step['text'] if step else 'upload'}: {reply.content}", *(
-                f"     {c['score']}  {c['title']} | {c['location']} | {', '.join(c['matched_skills'])} | gap: {c['gap']} | {c['why']}" for c in reply.jobs)]
+                f"     {c['score']}{' partial' if c['partial'] else ''}  {c['title']} | {c['location']} | {', '.join(c['matched_skills'])} | gap: {c['gap']} | {c['why']}" for c in reply.jobs)]
         print(f"\n{outcome:9} {took / 1000:5.1f}s  {case['id']}  {problem}", *lines, sep="\n", flush=True)
         return {
             "id": case["id"], "type": "jobs", "question": case["resume"].split("\n")[1] if case["resume"] else case["then"][0]["text"], "outcome": outcome, "problem": problem,

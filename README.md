@@ -18,7 +18,7 @@ Chunks follow the knowledge base's own headings, tables are never cut, and each 
 1. **Read:** the PDF or Word file is read in memory, in a separate process with none of our keys, a 20-second limit and a memory limit, so a damaged or hostile file can't slow down or crash the chat. It is never saved, and neither is its name. Emails, phone numbers, links and postal addresses are removed before any model sees the text.
 2. **Profile:** the model lists skills, years, roles and qualifications. Code drops any skill the resume doesn't mention, and adds well-known ones the model missed. Only this profile is stored.
 3. **Search:** the profile goes to `search_jobs_by_resume`, and the top role and skills to `search_jobs_by_keyword`, over one MCP connection. The client can call only these two tools; `post_job` is refused and a test proves it. Sending the profile instead of the raw resume also works better: from the raw text, the job board took a 6-year engineer for a fresher.
-4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has, or a "Head of" title for someone early in their career. The board says "Fresher" when no level was given, so the title decides. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume. With no skill in common, a job can't score over 50. Jobs under 60 are not shown: the list gets shorter and the reply says "Only 2 strong matches right now."
+4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has, or a "Head of" title for someone early in their career. The board says "Fresher" when no level was given, so the title decides. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume. With no skill in common, a job can't score over 50. Jobs under 60 are not in the list: it gets shorter and the reply says "Only 2 strong matches right now." When fewer than 3 jobs reach 60, up to 2 that score 45 to 59 are offered in a closed "Show partial matches" section, each with its gap. They must share at least two skills with the resume, or be the person's own role. Jobs in another line of work, such as social media, sales or design for an AI engineer, are removed before ranking, unless the resume or the search names that work.
 5. **Check:** titles, companies and links always come from the job board. A reason that claims a skill the resume doesn't have is replaced. A gap is shown only if the job lists that skill and the resume has it under no name: someone with FAISS isn't told that vector databases are missing.
 
 "Find React jobs" changes what is searched for, and a resume on file still decides the scores. Without a resume, jobs say "Relevant" instead of a score. "Only in Gurugram" keeps the search and adds a place. Code reads the place and filters the list, so the same words always give the same search.
@@ -108,7 +108,7 @@ Nothing was changed because of the first result. With only 15 questions, one mor
 
 Answers vary a little between runs of the same code.
 
-**Job match test**, `evals/job_cases.json`: 7 cases with 5 made-up resumes and saved lists of real jobs, including what is typed after an upload and a search without a resume, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails, and so does a gap that is, a job under 60, or a short list that doesn't say so.
+**Job match test**, `evals/job_cases.json`: 8 cases with 5 made-up resumes and saved lists of real jobs (three made-up jobs were added to two of them), including what is typed after an upload and a search without a resume, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails, and so does a gap that is, a job under 60 that isn't marked as a partial match, a partial match next to 3 strong ones, or a short list that doesn't say so.
 
 | Job match run (UTC), 31 Dec unless dated | Score | What we changed next |
 |---|---|---|
@@ -127,5 +127,9 @@ Answers vary a little between runs of the same code.
 | 1 Jan, 10:14 | 2 of 7 | Started right after other calls, so the key's limit per minute was used up and most lists were not ranked |
 | 1 Jan, 10:15 | 6 of 7 | The new case held jobs from other cities by mistake. It now has only Gurugram jobs |
 | 1 Jan, 10:27 | 7 of 7 | |
+| 1 Jan, 10:51 | 7 of 8 | Partial matches and a case for them added. A made-up social media job with one shared skill scored 62. Other lines of work are now removed before ranking |
+| 1 Jan, 10:53 | 7 of 8 | The model left out a job that should be a partial match. It now scores every job, and the code decides what is shown |
+| 1 Jan, 10:55 | 8 of 8 | |
+| 1 Jan, 10:56 | 8 of 8 | Same version again, to check that it is steady |
 
 **Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 31 of 33 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

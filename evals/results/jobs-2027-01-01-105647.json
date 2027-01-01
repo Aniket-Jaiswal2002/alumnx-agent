@@ -1,0 +1,1112 @@
+{
+ "id": "4140497a-9400-456a-9336-9b114abb512b",
+ "kind": "jobs",
+ "model": "gemini-3.1-flash-lite",
+ "key": "alumnx",
+ "created_at": "2027-01-01T10:56:47.812300+00:00",
+ "fingerprint": "a13a0173c385a879",
+ "total": 8,
+ "passed": 8,
+ "unsupported": 0,
+ "no_reply": 0,
+ "median_ms": 6109,
+ "cost_usd": 0.0191055,
+ "asked_again": 0,
+ "results": [
+  {
+   "id": "ai-engineer-3y",
+   "type": "jobs",
+   "question": "AI Engineer, Pune",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "AI Engineer (94); AI Automation Engineer (87); Forward Deployed Engineer (84); AI Engineer (80); Forward Deployed Engineer – Agentic AI (78)",
+   "cards": [
+    {
+     "title": "AI Engineer",
+     "company": "Orison InfoSystem",
+     "location": "India",
+     "mode": "",
+     "experience": "2-5 yrs",
+     "url": "https://alumnx.com/jobs/57937cd2",
+     "score": 94,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LLM APIs",
+      "RAG",
+      "Vector Databases",
+      "Machine Learning"
+     ],
+     "gap": "",
+     "why": "You have 3 years of experience and expertise in Python, RAG, and Vector Databases, which directly matches this role's requirements."
+    },
+    {
+     "title": "AI Automation Engineer",
+     "company": "DataBeat",
+     "location": "Hyderabad, India | India",
+     "mode": "",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/7896e8d9",
+     "score": 87,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "FastAPI",
+      "PostgreSQL"
+     ],
+     "gap": "LangGraph",
+     "why": "Your experience with Python, FastAPI, and LangChain fits this role, which requires 0-3 years of experience."
+    },
+    {
+     "title": "Forward Deployed Engineer",
+     "company": "Abacus.AI",
+     "location": "India",
+     "mode": "",
+     "experience": "3+ yrs",
+     "url": "https://alumnx.com/jobs/7a6c5965",
+     "score": 84,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "LLMs",
+      "RAG",
+      "Prompt Engineering"
+     ],
+     "gap": "ML Lifecycle, Solution Architecture",
+     "why": "Your 3 years of experience and background in LLMs, RAG, and Prompt Engineering align well with this forward-deployed engineering position."
+    },
+    {
+     "title": "AI Engineer",
+     "company": "Kutlerri.ai",
+     "location": "India",
+     "mode": "",
+     "experience": "2+ yrs",
+     "url": "https://alumnx.com/jobs/f48c609b",
+     "score": 80,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "LLMs",
+      "Python"
+     ],
+     "gap": "AI Agents",
+     "why": "Your 3 years of experience and Python skills for LLM development are directly applicable to this AI Engineer role."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 78,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LLMs"
+     ],
+     "gap": "LangGraph, Google ADK",
+     "why": "It uses your skills in Python, LangChain and LLMs."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Python",
+     "LangChain",
+     "FastAPI",
+     "RAG",
+     "LLMs",
+     "PostgreSQL",
+     "Docker",
+     "AWS",
+     "Vector Databases",
+     "Prompt Engineering",
+     "LLM APIs",
+     "pgvector"
+    ],
+    "years_experience": 3.0,
+    "roles": [
+     "AI Engineer",
+     "Machine Learning Engineer",
+     "Backend Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Computer Science"
+    ],
+    "summary": "AI Engineer with experience building RAG assistants and deploying scalable services on AWS.",
+    "also": [
+     "Engineering",
+     "FastAPI",
+     "Generative AI",
+     "LLM APIs",
+     "LLMS",
+     "LangChain",
+     "Prompt Engineering",
+     "Python",
+     "Rag",
+     "SQL",
+     "Vector Databases",
+     "evaluation"
+    ]
+   },
+   "check": null,
+   "ms": 5561
+  },
+  {
+   "id": "react-fresher",
+   "type": "jobs",
+   "question": "Frontend developer, fresher, Hyderabad",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "Software Development Engineer Intern (90); Forward Deployed Software Engineer (64); SDE – Customer Engineering (62); Associate AI Engineer (61)",
+   "cards": [
+    {
+     "title": "Software Development Engineer Intern",
+     "company": "Heizen",
+     "location": "Hyderabad, India",
+     "mode": "remote",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/32090039",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "JavaScript",
+      "TypeScript",
+      "React",
+      "Next.js"
+     ],
+     "gap": "Python",
+     "why": "You have the required JavaScript, TypeScript, React, and Next.js skills for this internship role."
+    },
+    {
+     "title": "Forward Deployed Software Engineer",
+     "company": "Heizen",
+     "location": "Hyderabad, India | India",
+     "mode": "office",
+     "experience": "0-4 yrs",
+     "url": "https://alumnx.com/jobs/65625666",
+     "score": 64,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "JavaScript",
+      "TypeScript"
+     ],
+     "gap": "Python, SQL",
+     "why": "Your experience with JavaScript and TypeScript matches the core technical requirements for this engineering position."
+    },
+    {
+     "title": "SDE – Customer Engineering",
+     "company": "BrowserStack",
+     "location": "India",
+     "mode": "",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/0987ed2c",
+     "score": 62,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "JavaScript"
+     ],
+     "gap": "Python, Java",
+     "why": "This role aligns with your background in JavaScript and TypeScript for web application development."
+    },
+    {
+     "title": "Associate AI Engineer",
+     "company": "Cornerstone",
+     "location": "Hyderabad, India",
+     "mode": "office",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/cb910800",
+     "score": 61,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Node.js",
+      "React"
+     ],
+     "gap": "Java, GO",
+     "why": "You possess the Node.js and React.js skills requested for this associate engineering role."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "JavaScript",
+     "TypeScript",
+     "React",
+     "Next.js",
+     "HTML",
+     "CSS",
+     "Node.js",
+     "MongoDB",
+     "Git",
+     "Jest"
+    ],
+    "years_experience": 0.0,
+    "roles": [
+     "Frontend Developer",
+     "Web Developer",
+     "Junior Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Information Technology"
+    ],
+    "summary": "Recent Information Technology graduate with hands-on project experience in React, TypeScript, and full-stack web development.",
+    "also": [
+     "APIS",
+     "JavaScript",
+     "JavaScript / TypeScript",
+     "Next.js",
+     "Node.js",
+     "React",
+     "React.js",
+     "TypeScript"
+    ]
+   },
+   "check": null,
+   "ms": 7203
+  },
+  {
+   "id": "data-analyst-5y",
+   "type": "jobs",
+   "question": "Data Analyst, Bengaluru",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "AI Engineer - AI & Automation (64); Senior Data Scientist (AI/ML) – Lead (64); Data Engineer (64)",
+   "cards": [
+    {
+     "title": "AI Engineer - AI & Automation",
+     "company": "eBay",
+     "location": "Bengaluru, India",
+     "mode": "",
+     "experience": "4-8 yrs",
+     "url": "https://alumnx.com/jobs/6c5155e8",
+     "score": 64,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "SQL"
+     ],
+     "gap": "Machine Learning, AI Agents",
+     "why": "It uses your skills in Python and SQL."
+    },
+    {
+     "title": "Senior Data Scientist (AI/ML) – Lead",
+     "company": "Confidential (hiring via LinkedIn)",
+     "location": "India",
+     "mode": "",
+     "experience": "4-7 yrs",
+     "url": "https://alumnx.com/jobs/fcc28a3c",
+     "score": 64,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "SQL"
+     ],
+     "gap": "TensorFlow, Pytorch",
+     "why": "Your 5 years of experience and background in Python and SQL match the seniority and core technical requirements for this data science position."
+    },
+    {
+     "title": "Data Engineer",
+     "company": "Kutlerri.ai",
+     "location": "India",
+     "mode": "",
+     "experience": "2+ yrs",
+     "url": "https://alumnx.com/jobs/db5d083d",
+     "score": 64,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "SQL",
+      "Python"
+     ],
+     "gap": "Data Engineering, Data Pipelines",
+     "why": "Your 5 years of experience and proficiency in SQL and Python are relevant for this data engineering role."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Power BI",
+     "SQL",
+     "BigQuery",
+     "A/B Testing",
+     "Statistics",
+     "Python",
+     "Pandas",
+     "Tableau",
+     "Excel",
+     "Data Visualization"
+    ],
+    "years_experience": 5.0,
+    "roles": [
+     "Data Analyst",
+     "Senior Data Analyst",
+     "Business Intelligence Analyst"
+    ],
+    "qualifications": [
+     "B.Sc in Statistics"
+    ],
+    "summary": "Experienced Data Analyst with a strong background in sales reporting, A/B testing, and building automated dashboards using SQL, Python, and BI tools.",
+    "also": [
+     "Pandas",
+     "Python",
+     "SQL",
+     "Statistics"
+    ]
+   },
+   "check": null,
+   "ms": 6219
+  },
+  {
+   "id": "java-backend-6y",
+   "type": "jobs",
+   "question": "Backend Engineer, Chennai",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "Backend Engineer (Java, Distributed Systems) (94); Senior Forward Deployed Engineer (6+ Years) (72); Founding Backend Engineer (50); Staff Software Engineer – Market Accelerator (50)",
+   "cards": [
+    {
+     "title": "Backend Engineer (Java, Distributed Systems)",
+     "company": "ENTER (hiring for a client)",
+     "location": "Bengaluru, India",
+     "mode": "office",
+     "experience": "3-6 yrs",
+     "url": "https://alumnx.com/jobs/48d393fe",
+     "score": 94,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Java",
+      "Spring Boot",
+      "REST APIs",
+      "PostgreSQL"
+     ],
+     "gap": "",
+     "why": "You have 6 years of experience and expertise in Java, Spring Boot, and REST APIs which directly match this backend role."
+    },
+    {
+     "title": "Senior Forward Deployed Engineer (6+ Years)",
+     "company": "Databricks",
+     "location": "India",
+     "mode": "",
+     "experience": "6+ yrs",
+     "url": "https://alumnx.com/jobs/6aa88f83",
+     "score": 72,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Java"
+     ],
+     "gap": "Python, JavaScript",
+     "why": "Your 6 years of experience align with the seniority requirement, and you possess the Java skills needed for this engineering position."
+    },
+    {
+     "title": "Founding Backend Engineer",
+     "company": "",
+     "location": "Bangalore, India",
+     "mode": "office",
+     "experience": "3+ yrs",
+     "url": "https://alumnx.com/jobs/fc6984e5",
+     "score": 50,
+     "partial": true,
+     "relevant": false,
+     "matched_skills": [],
+     "gap": "",
+     "why": "It is a Backend Engineer role, but the listing names no skills, so check its details."
+    },
+    {
+     "title": "Staff Software Engineer – Market Accelerator",
+     "company": "",
+     "location": "Hyderabad, India",
+     "mode": "hybrid",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/964ebce1",
+     "score": 50,
+     "partial": true,
+     "relevant": false,
+     "matched_skills": [],
+     "gap": "",
+     "why": "It is a Software Engineer role, but the listing names no skills, so check its details."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Java",
+     "Spring Boot",
+     "Kafka",
+     "Microservices",
+     "REST APIs",
+     "PostgreSQL",
+     "Redis",
+     "Kubernetes",
+     "Docker",
+     "System Design"
+    ],
+    "years_experience": 6.0,
+    "roles": [
+     "Backend Engineer",
+     "Senior Backend Engineer",
+     "Software Engineer"
+    ],
+    "qualifications": [
+     "B.E. in Computer Science"
+    ],
+    "summary": "Experienced backend engineer specializing in Java, microservices architecture, and high-throughput payment systems.",
+    "also": [
+     "APIS",
+     "Backend",
+     "Java",
+     "Kubernetes",
+     "REST APIs",
+     "SQL",
+     "Spring Boot",
+     "System Design"
+    ]
+   },
+   "check": null,
+   "ms": 6000
+  },
+  {
+   "id": "agentic-fresher",
+   "type": "jobs",
+   "question": "AI Engineer, fresher, Jaipur",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "AI Automation Engineer (100); Trainee - AI (Freshers) (93); AI Engineer Intern (Content Engine) (93); Associate Engineer (Associate Agentic Application Developer) (90); Analyst – Generative AI (84); Forward Deployed Engineer – Agentic AI (90); AI Automation Engineer (100); Trainee - AI (Freshers) (96); AI Engineer Intern (Content Engine) (93); Analyst – Generative AI (90); AI Engineering Intern (Unpaid, Equity Pool) (87); Forward Deployed Engineer – Agentic AI (84)",
+   "cards": [
+    {
+     "title": "AI Automation Engineer",
+     "company": "DataBeat",
+     "location": "Hyderabad, India | India",
+     "mode": "office",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/7896e8d9",
+     "score": 100,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "SQL",
+      "LangChain",
+      "FastAPI",
+      "LangGraph"
+     ],
+     "gap": "",
+     "why": "You have the exact Python, SQL, LangChain, FastAPI, and LangGraph skills required for this role."
+    },
+    {
+     "title": "Trainee - AI (Freshers)",
+     "company": "YASH Technologies",
+     "location": "Bengaluru, India",
+     "mode": "office",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/7e2ea04a",
+     "score": 93,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "RAG",
+      "LangChain",
+      "FAISS"
+     ],
+     "gap": "",
+     "why": "This trainee role aligns with your entry-level status and your experience with Python and RAG systems."
+    },
+    {
+     "title": "AI Engineer Intern (Content Engine)",
+     "company": "dubdub",
+     "location": "Bengaluru, India",
+     "mode": "hybrid",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/c1763546",
+     "score": 93,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "Prompt Engineering",
+      "LangChain",
+      "Agent Evaluation"
+     ],
+     "gap": "",
+     "why": "This internship matches your entry-level status and utilizes your Python and Prompt Engineering skills."
+    },
+    {
+     "title": "Associate Engineer (Associate Agentic Application Developer)",
+     "company": "Qualcomm",
+     "location": "Bengaluru, India | India",
+     "mode": "office",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/4840f21c",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangGraph",
+      "LangChain",
+      "MCP"
+     ],
+     "gap": "pytest",
+     "why": "You have the Python, LangGraph, LangChain, and MCP skills needed for this associate engineering position."
+    },
+    {
+     "title": "Analyst – Generative AI",
+     "company": "HCLTech",
+     "location": "Noida, India | Hyderabad, India | Chennai, India | Bangalore, India | Pune, India",
+     "mode": "office",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/58e456e1",
+     "score": 84,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangGraph",
+      "LangChain",
+      "AI/ML"
+     ],
+     "gap": "",
+     "why": "You have the Python, LangGraph, and LangChain skills required for this analyst position."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LangGraph"
+     ],
+     "gap": "Google ADK",
+     "why": "You have the required Python, LangChain, and LangGraph skills for this role in Gurugram."
+    },
+    {
+     "title": "AI Automation Engineer",
+     "company": "DataBeat",
+     "location": "Hyderabad, India | India",
+     "mode": "office",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/7896e8d9",
+     "score": 100,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "SQL",
+      "LangChain",
+      "FastAPI",
+      "LangGraph"
+     ],
+     "gap": "",
+     "why": "You have the required Python, SQL, LangChain, FastAPI, and LangGraph skills and match the 0-3 years experience level."
+    },
+    {
+     "title": "Trainee - AI (Freshers)",
+     "company": "YASH Technologies",
+     "location": "Bengaluru, India",
+     "mode": "office",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/7e2ea04a",
+     "score": 96,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "RAG",
+      "LangChain",
+      "FAISS"
+     ],
+     "gap": "",
+     "why": "You are a fresher with Python and RAG experience, which aligns with this trainee role."
+    },
+    {
+     "title": "AI Engineer Intern (Content Engine)",
+     "company": "dubdub",
+     "location": "Bengaluru, India",
+     "mode": "hybrid",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/c1763546",
+     "score": 93,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "Prompt Engineering",
+      "LangChain",
+      "Agent Evaluation"
+     ],
+     "gap": "",
+     "why": "You are a fresher with Python and Prompt Engineering skills, matching this internship role."
+    },
+    {
+     "title": "Analyst – Generative AI",
+     "company": "HCLTech",
+     "location": "Noida, India | Hyderabad, India | Chennai, India | Bangalore, India | Pune, India",
+     "mode": "office",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/58e456e1",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangGraph",
+      "LangChain",
+      "AI/ML"
+     ],
+     "gap": "",
+     "why": "You have Python, LangGraph, and LangChain skills and fit the 0-3 years experience requirement."
+    },
+    {
+     "title": "AI Engineering Intern (Unpaid, Equity Pool)",
+     "company": "Daleel AI",
+     "location": "Remote, India",
+     "mode": "remote",
+     "experience": "Fresher",
+     "url": "https://alumnx.com/jobs/884da7ef",
+     "score": 87,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "RAG"
+     ],
+     "gap": "",
+     "why": "You are a fresher with Python, LangChain, and RAG experience, which fits this internship."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 84,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LangGraph"
+     ],
+     "gap": "",
+     "why": "You have experience with Python, LangChain, and LangGraph, which are core requirements for this agentic AI role in Gurugram."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Python",
+     "FastAPI",
+     "LangChain",
+     "LangGraph",
+     "RAG",
+     "Prompt Engineering",
+     "TypeScript",
+     "React",
+     "PostgreSQL",
+     "Docker",
+     "GitHub Actions",
+     "Streamlit",
+     "FAISS",
+     "MCP",
+     "Agent Evaluation",
+     "SQL",
+     "JavaScript",
+     "HTML",
+     "CSS",
+     "Flask",
+     "Node.js",
+     "Pandas",
+     "NumPy",
+     "scikit-learn",
+     "Git",
+     "Gemini API",
+     "Embeddings",
+     "pgvector"
+    ],
+    "years_experience": 0.0,
+    "roles": [
+     "AI Engineer",
+     "Software Engineer",
+     "Full Stack Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Computer Science"
+    ],
+    "summary": "Aspiring AI Engineer with hands-on project experience in building RAG systems, research agents, and full-stack applications."
+   },
+   "check": null,
+   "ms": 6891
+  },
+  {
+   "id": "typed-search-no-resume",
+   "type": "jobs",
+   "question": "Find ai engineering job",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "AI Engineer (relevant); Forward Deployed Engineer – Agentic AI (relevant); AI Automation Engineer (relevant); AI Engineer (Manufacturing Engineering) (relevant); Associate AI Engineer (relevant)",
+   "cards": [
+    {
+     "title": "AI Engineer",
+     "company": "Nablon AI",
+     "location": "Bengaluru, India",
+     "mode": "",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/37eb8335",
+     "score": null,
+     "partial": false,
+     "relevant": true,
+     "matched_skills": [],
+     "gap": "",
+     "why": "This is a direct match for an AI Engineer role."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": null,
+     "partial": false,
+     "relevant": true,
+     "matched_skills": [],
+     "gap": "",
+     "why": "The listing mentions AI."
+    },
+    {
+     "title": "AI Automation Engineer",
+     "company": "DataBeat",
+     "location": "Hyderabad, India | India",
+     "mode": "",
+     "experience": "0-3 yrs",
+     "url": "https://alumnx.com/jobs/7896e8d9",
+     "score": null,
+     "partial": false,
+     "relevant": true,
+     "matched_skills": [],
+     "gap": "",
+     "why": "This position is specifically for an AI Automation Engineer."
+    },
+    {
+     "title": "AI Engineer (Manufacturing Engineering)",
+     "company": "Airbus India Private Limited",
+     "location": "India",
+     "mode": "",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/bcdb0d9f",
+     "score": null,
+     "partial": false,
+     "relevant": true,
+     "matched_skills": [],
+     "gap": "",
+     "why": "This is a dedicated AI Engineer role focused on manufacturing applications."
+    },
+    {
+     "title": "Associate AI Engineer",
+     "company": "Cornerstone",
+     "location": "Hyderabad, India",
+     "mode": "",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/cb910800",
+     "score": null,
+     "partial": false,
+     "relevant": true,
+     "matched_skills": [],
+     "gap": "",
+     "why": "This is an Associate AI Engineer position."
+    }
+   ],
+   "profile": null,
+   "check": null,
+   "ms": 3578
+  },
+  {
+   "id": "few-strong-matches",
+   "type": "jobs",
+   "question": "AI Engineer, fresher, Jaipur",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "Forward Deployed Engineer – Agentic AI (90); AI Engineer – FDE (50); Forward Deployed Engineer – Agentic AI (90); AI Engineer – FDE (50)",
+   "cards": [
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LangGraph"
+     ],
+     "gap": "Google ADK",
+     "why": "This role utilizes your experience with Python, LangChain, and LangGraph to build agentic AI systems."
+    },
+    {
+     "title": "AI Engineer – FDE",
+     "company": "",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "1-4 yrs",
+     "url": "https://alumnx.com/jobs/3744ae60",
+     "score": 50,
+     "partial": true,
+     "relevant": false,
+     "matched_skills": [],
+     "gap": "",
+     "why": "It is an AI Engineer role, but the listing names no skills, so check its details."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LangGraph"
+     ],
+     "gap": "Google ADK",
+     "why": "You have experience with Python, LangChain, and LangGraph, which are core requirements for this role in Gurugram."
+    },
+    {
+     "title": "AI Engineer – FDE",
+     "company": "",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "1-4 yrs",
+     "url": "https://alumnx.com/jobs/3744ae60",
+     "score": 50,
+     "partial": true,
+     "relevant": false,
+     "matched_skills": [],
+     "gap": "",
+     "why": "It is an AI Engineer role, but the listing names no skills, so check its details."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Python",
+     "FastAPI",
+     "LangChain",
+     "LangGraph",
+     "RAG",
+     "Prompt Engineering",
+     "TypeScript",
+     "React",
+     "PostgreSQL",
+     "Docker",
+     "GitHub Actions",
+     "Streamlit",
+     "FAISS",
+     "MCP",
+     "Agent Evaluation",
+     "SQL",
+     "JavaScript",
+     "HTML",
+     "CSS",
+     "Flask",
+     "Node.js",
+     "Pandas",
+     "NumPy",
+     "scikit-learn",
+     "Git",
+     "Gemini API",
+     "Embeddings",
+     "pgvector"
+    ],
+    "years_experience": 0.0,
+    "roles": [
+     "AI Engineer",
+     "Software Engineer",
+     "Full Stack Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Computer Science"
+    ],
+    "summary": "Aspiring AI Engineer with hands-on project experience in building RAG systems, research agents, and full-stack applications."
+   },
+   "check": null,
+   "ms": 6344
+  },
+  {
+   "id": "partial-matches",
+   "type": "jobs",
+   "question": "AI Engineer, fresher, Jaipur",
+   "outcome": "passed",
+   "problem": "",
+   "answer": "Forward Deployed Engineer – Agentic AI (90); Machine Learning Engineer (64); AI Engineer – FDE (50); Forward Deployed Engineer – Agentic AI (90); Machine Learning Engineer (64); AI Engineer – FDE (50)",
+   "cards": [
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LangGraph"
+     ],
+     "gap": "Google ADK",
+     "why": "You have direct experience with Python, LangChain, and LangGraph, which are the core technologies required for this agentic AI role."
+    },
+    {
+     "title": "Machine Learning Engineer",
+     "company": "Made-up company",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/madeup02",
+     "score": 64,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "Docker"
+     ],
+     "gap": "Pytorch, Kubernetes",
+     "why": "Your background in Python and Docker aligns with this role, and the experience level matches your entry-level status."
+    },
+    {
+     "title": "AI Engineer – FDE",
+     "company": "",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "1-4 yrs",
+     "url": "https://alumnx.com/jobs/3744ae60",
+     "score": 50,
+     "partial": true,
+     "relevant": false,
+     "matched_skills": [],
+     "gap": "",
+     "why": "It is an AI Engineer role, but the listing names no skills, so check its details."
+    },
+    {
+     "title": "Forward Deployed Engineer – Agentic AI",
+     "company": "PRISM",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "",
+     "url": "https://alumnx.com/jobs/c82517c3",
+     "score": 90,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "LangChain",
+      "LangGraph"
+     ],
+     "gap": "Google ADK",
+     "why": "You have direct experience with Python, LangChain, and LangGraph, which are the core requirements for this role in Gurugram."
+    },
+    {
+     "title": "Machine Learning Engineer",
+     "company": "Made-up company",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "0-2 yrs",
+     "url": "https://alumnx.com/jobs/madeup02",
+     "score": 64,
+     "partial": false,
+     "relevant": false,
+     "matched_skills": [
+      "Python",
+      "Docker"
+     ],
+     "gap": "Pytorch, Kubernetes",
+     "why": "This role in Gurugram aligns with your Python and Docker skills, and your experience level fits the 0-2 years requirement."
+    },
+    {
+     "title": "AI Engineer – FDE",
+     "company": "",
+     "location": "Gurugram, India",
+     "mode": "office",
+     "experience": "1-4 yrs",
+     "url": "https://alumnx.com/jobs/3744ae60",
+     "score": 50,
+     "partial": true,
+     "relevant": false,
+     "matched_skills": [],
+     "gap": "",
+     "why": "It is an AI Engineer role, but the listing names no skills, so check its details."
+    }
+   ],
+   "profile": {
+    "skills": [
+     "Python",
+     "FastAPI",
+     "LangChain",
+     "LangGraph",
+     "RAG",
+     "Prompt Engineering",
+     "TypeScript",
+     "React",
+     "PostgreSQL",
+     "Docker",
+     "GitHub Actions",
+     "Streamlit",
+     "FAISS",
+     "MCP",
+     "Agent Evaluation",
+     "SQL",
+     "JavaScript",
+     "HTML",
+     "CSS",
+     "Flask",
+     "Node.js",
+     "Pandas",
+     "NumPy",
+     "scikit-learn",
+     "Git",
+     "Gemini API",
+     "Embeddings",
+     "pgvector"
+    ],
+    "years_experience": 0.0,
+    "roles": [
+     "AI Engineer",
+     "Software Engineer",
+     "Full Stack Developer"
+    ],
+    "qualifications": [
+     "B.Tech in Computer Science"
+    ],
+    "summary": "Aspiring AI Engineer with hands-on project experience in building RAG systems, research agents, and full-stack applications."
+   },
+   "check": null,
+   "ms": 5719
+  }
+ ]
+}
