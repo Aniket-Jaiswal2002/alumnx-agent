@@ -142,7 +142,7 @@ test('coming back to a chat keeps a message that is still being sent', async () 
 })
 
 test('when the models are busy, Ask again sends the question once more as a new message', async () => {
-  const busy = { ...ANSWER, id: 'a3', kind: 'error', content: 'Please ask again in about a minute.', sources: [] }
+  const busy = { ...ANSWER, id: 'a3', kind: 'error', content: 'Please try again a little later.', sources: [] }
   routes['POST /api/conversations/c1/messages'] = () => json(busy)
   render(<ChatPage />)
   await send('cost?')

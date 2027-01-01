@@ -19,7 +19,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 from app.chat import REPLY_SECONDS  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.db import open_pool  # noqa: E402
-from app.evals import JOB_CASES, RESULTS, fingerprint, job_files, jobs_gate, load_runs, score_jobs, score_step, sync_runs  # noqa: E402
+from app.evals import JOB_CASES, RESULTS, fingerprint, job_files, jobs_gate, load_runs, padding, score_jobs, score_step, sync_runs  # noqa: E402
 from app.jobs.portal import Job  # noqa: E402
 from app.jobs.rank import Jobs  # noqa: E402
 from app.services import build_llm  # noqa: E402
@@ -68,6 +68,8 @@ async def main() -> None:
             else:
                 reply = await jobs.upload(case["resume"], None, None)
                 result = score_jobs(case, reply.jobs, store.saved or {"skills": [], "roles": [], "years_experience": 0})
+            if result[0] == "passed" and (wrong := padding(case, reply.jobs, reply.content)):
+                result = "wrong", wrong
             store.ask, cards = reply.trace.get("jobs", {}).get("ask"), [*cards, *reply.jobs]
             took = max(took, int((time.monotonic() - clock) * 1000))
             if outcome == "passed":

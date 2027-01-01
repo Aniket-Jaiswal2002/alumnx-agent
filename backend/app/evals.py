@@ -11,7 +11,7 @@ from uuid import UUID
 import asyncpg
 
 from .chat import Reply
-from .jobs.rank import TITLES
+from .jobs.rank import MIN_SCORE, SHOWN, TITLES
 from .jobs.words import false_claims, has_skill, mentions
 from .kb import KB_PATH, contains
 from .retrieval import EMBEDDINGS, Chunk
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 QUESTIONS = ROOT / "evals" / "kb_questions.json"
 JOB_CASES = ROOT / "evals" / "job_cases.json"
 RESULTS = ROOT / "evals" / "results"
-PASS_MARK = 28  # of 30, and nothing unsupported
+PASS_MARK = 31  # of 33, and nothing unsupported
 
 MONTH = re.compile(r"\b(jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I)
 Outcome = Literal["passed", "wrong", "refused", "unsupported", "no_reply"]
@@ -126,6 +126,17 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
     if bad := [i for i in case["must_not_be_shown"] if i in shown]:
         return "wrong", f'"{title[bad[0]]}" should not be shown'
     return "passed", ""
+
+
+def padding(case: dict, cards: list[dict], content: str) -> str:
+    """What is wrong with a list that should hold strong matches only, and say so when there are few."""
+    if low := next((c for c in cards if c["score"] is not None and c["score"] < MIN_SCORE), None):
+        return f'"{low["title"]}" scores {low["score"]}, below {MIN_SCORE}'
+    if bad := next((c for c in cards if c["url"].rsplit("/", 1)[-1] in case.get("must_not_be_shown", [])), None):
+        return f'"{bad["title"]}" should not be shown'
+    if 0 < len(cards) < SHOWN and not re.search(rf"\bOnly {len(cards)} strong match", content):
+        return f"The reply does not say there is only {len(cards)}"
+    return ""
 
 
 def gap_in_resume(case: dict, card: dict) -> str:

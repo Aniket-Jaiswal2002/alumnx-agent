@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 
 from app.chat import Chat, Classification, KBAnswer
-from app.jobs.rank import Jobs, Ranking, RankItem, level, wrong_level
+from app.jobs.rank import Jobs, Ranking, RankItem, blend, level, wrong_level
 from app.jobs.request import Ask, understand
 from app.jobs.resume import Profile
 from app.jobs.words import false_claims, has_skill, lacks_skill
@@ -83,8 +83,8 @@ async def test_a_typed_search_is_scored_against_the_resume_on_file(talk):
         Board(job(1, **HEAD), job(2, **ENTRY), job(3, skills=("Go",), **ENTRY)),
         [READ, ranked((2, 80, [])), sorted_as("AI Engineer", False), ranked((1, 90, []), (2, 90, []), (3, 100, []))], "Find ai engineering job",
     )
-    assert titles(found) == ["AI Engineer 2", "AI Engineer 3"]  # no head of technology for someone early in their career
-    assert found["jobs"][0]["matched_skills"] and found["jobs"][1]["score"] <= 50  # no skill in common, so no high score
+    assert titles(found) == ["AI Engineer 2"]  # no head of technology for someone early in their career, and nothing without a skill in common
+    assert found["jobs"][0]["matched_skills"]
     assert "FastAPI" in provider.calls[-1]["messages"][-1]["content"]
 
 
@@ -105,9 +105,9 @@ async def test_only_in_a_place_keeps_the_resume_and_filters_in_code(talk, use_re
 
 
 async def test_a_new_skill_changes_the_search_and_a_place_then_narrows_it(talk):
-    board = Board(job(1, title="React Developer", skills=("React",), location="Pune, India", **ENTRY))
+    board = Board(job(1, title="React Developer", skills=("React", "Python"), location="Pune, India", **ENTRY))
     [_, react, pune, mine], _ = await talk(
-        board, [READ, ranked((1, 80, [])), sorted_as("React", False), ranked((1, 20, ["React"])), sorted_as("Pune", True), ranked((1, 20, ["React"])),
+        board, [READ, ranked((1, 80, [])), sorted_as("React", False), ranked((1, 80, ["React"])), sorted_as("Pune", True), ranked((1, 80, ["React"])),
                 sorted_as("", True), ranked((1, 80, []))], "Find React jobs", "only in Pune", "jobs that fit my resume",
     )
     assert board.asked[1] == ("React", ["React"]) and titles(react) and react["jobs"][0]["gap"] == "React"
@@ -185,8 +185,7 @@ async def test_a_job_that_lists_no_skills_cannot_score_high(talk):
     [up], _ = await talk(Board(job(1, title="Backend Engineer", skills=(), **ENTRY)), [READ, Ranking(items=[
         RankItem(job_id="j1", score=100, fits_request=True, matched_skills=["Python"], missing_skills=[], why="You are a strong candidate for this role."),
     ])])
-    [card] = up["jobs"]
-    assert card["score"] == 50 and card["matched_skills"] == [] and "strong candidate" not in card["why"]
+    assert up["jobs"] == [] and blend(100, job(1, title="Backend Engineer", skills=()), READ) == 50
 
 
 # --- found by the review
@@ -274,8 +273,8 @@ async def test_a_profile_saved_before_today_shows_no_gaps(talk, pool, app, clien
 
 async def test_a_long_list_keeps_the_jobs_that_were_asked_for(talk):
     many = [job(n, location="Pune, India", skills=("Python", "RAG"), **ENTRY) for n in range(1, 26)]
-    react = job(99, title="React Developer", skills=("React",), location="Pune, India", **ENTRY)
-    [_, found], _ = await talk(Board(*many, react), [READ, ranked((1, 80, [])), sorted_as("React Pune", False), ranked((99, 30, ["React"]))], "Find React jobs in Pune")
+    react = job(99, title="React Developer", skills=("React", "Python"), location="Pune, India", **ENTRY)
+    [_, found], _ = await talk(Board(*many, react), [READ, ranked((1, 80, [])), sorted_as("React Pune", False), ranked((99, 90, ["React"]))], "Find React jobs in Pune")
     assert titles(found) == ["React Developer"]
 
 
@@ -295,8 +294,9 @@ def test_other_senior_titles_are_dropped_too(title):
 
 
 async def test_a_job_title_is_not_a_skill(talk):
-    [up], _ = await talk(Board(job(1, title="Platform Role", skills=("AI",), **ENTRY)), [READ.model_copy(update={"skills": ["Python"]}), ranked((1, 100, []))])
-    assert up["jobs"][0]["score"] <= 50
+    python, role = READ.model_copy(update={"skills": ["Python"]}), job(1, title="Platform Role", skills=("AI",), **ENTRY)
+    [up], _ = await talk(Board(role), [python, ranked((1, 100, []))])
+    assert up["jobs"] == [] and blend(100, role, python) <= 50
 
 
 # --- contact details typed in chat. Each test reads exactly what the job board was sent.
@@ -368,3 +368,47 @@ async def test_no_contact_detail_reaches_the_board_through_the_real_chat(talk, c
     from app.llm.base import ProviderError
     await talk(board, [ProviderError("down", retry=False), ranked((1, 80, []))], text, resume=False)
     assert board.asked and not leaked(contact, board.asked)
+
+
+# --- only strong matches
+
+async def test_weak_jobs_never_pad_the_list(talk):
+    strong, weak = job(1, skills=("Python", "RAG"), location="Gurugram, India", **ENTRY), job(2, title="Social Media Intern (AI Content)", skills=("Canva",), location="Gurugram, India", **ENTRY)
+    both = ranked((1, 90, []), (2, 95, []))
+    [up, place, typed], _ = await talk(Board(strong, weak), [READ, both, sorted_as("Gurugram", True), both, sorted_as("Python", False), both], "Only in Gurugram", "Find Python jobs")
+    assert [titles(r) for r in (up, place, typed)] == [[strong.title]] * 3
+    assert up["content"].endswith("Only 1 strong match right now.") and place["content"] == "Only 1 strong match in Gurugram right now."
+    assert typed["content"] == "Only 1 strong match for your search right now."
+
+
+@pytest.mark.parametrize("score, shown", [(59, 0), (60, 1)])
+async def test_sixty_is_the_lowest_score_shown(talk, monkeypatch, score, shown):
+    monkeypatch.setattr("app.jobs.rank.blend", lambda *_: score)
+    [up], _ = await talk(Board(job(1, **ENTRY)), [READ, ranked((1, 90, []))])
+    assert len(up["jobs"]) == shown
+
+
+async def test_five_strong_jobs_are_not_called_few(talk):
+    [up], _ = await talk(Board(*(job(n, skills=("Python",), **ENTRY) for n in range(1, 7))), [READ, ranked(*((n, 90, []) for n in range(1, 7)))])
+    assert len(up["jobs"]) == 5 and "Here are 5 jobs that fit, best first:" in up["content"]
+
+
+async def test_no_strong_match_says_so_and_what_to_try(talk):
+    far = job(1, title="React Developer", skills=("React",), location="Pune, India", **ENTRY)
+    [up, typed, place], _ = await talk(Board(far), [READ, ranked((1, 30, [])), sorted_as("React", False), ranked((1, 30, [])), sorted_as("Pune", True), ranked((1, 30, []))], "Find React jobs", "Only in Pune")
+    assert up["jobs"] == typed["jobs"] == place["jobs"] == []
+    assert up["content"].startswith("No strong matches right now.") and typed["content"].startswith("No strong matches for React right now.")
+    assert place["content"].startswith("No strong matches for React in Pune right now.")
+
+
+async def test_a_few_jobs_without_a_resume(talk):
+    [found], _ = await talk(Board(job(1, skills=("Python",))), [sorted_as("Python", False), ranked((1, 80, []))], "Find Python jobs", resume=False)
+    assert found["content"] == "Only 1 strong match for your search right now. Upload your resume to see how well it fits you."
+
+
+async def test_busy_messages_do_not_promise_a_minute(talk):
+    from app.chat import NO_MATCH
+    from app.llm.base import ProviderError
+    [up], _ = await talk(Board(job(1)), [ProviderError("down", retry=False)])
+    assert up["content"] == "My AI models are busy, so I couldn't read your resume. Please try again a little later."
+    assert "Please try again a little later." in NO_MATCH and "minute" not in NO_MATCH

@@ -3480,5 +3480,337 @@
     "use_resume": false
    }
   ]
+ },
+ {
+  "id": "few-strong-matches",
+  "resume": "MADE-UP RESUME\nAI Engineer, fresher, Jaipur\n\nProjects\n- Support assistant: Python, FastAPI, LangChain and RAG over 3,000 help pages, with pgvector on PostgreSQL.\n- Research agent in LangGraph with tools served over the Model Context Protocol (MCP) and tool calling with the Gemini API.\n- Agent evaluation: a test set of 60 tasks, scored on every change in GitHub Actions.\n- Document search with FAISS and sentence embeddings, shown in Streamlit.\n- Notes app in React and TypeScript, packaged with Docker.\n\nSkills\nPython, SQL, TypeScript, JavaScript, HTML, CSS, FastAPI, Flask, React, Node.js, LangChain, LangGraph, RAG, Prompt Engineering, Pandas, NumPy, scikit-learn, PostgreSQL, Docker, Git, GitHub Actions, Streamlit, FAISS, MCP, Agent Evaluation\n\nEducation\nB.Tech in Computer Science, 2026. No full-time work yet.",
+  "profile": {
+   "skills": [
+    "Python",
+    "FastAPI",
+    "LangChain",
+    "LangGraph",
+    "RAG",
+    "Prompt Engineering",
+    "React",
+    "TypeScript",
+    "PostgreSQL",
+    "Docker",
+    "FAISS",
+    "MCP",
+    "Agent Evaluation"
+   ],
+   "years_experience": 0,
+   "roles": [
+    "AI Engineer"
+   ],
+   "qualifications": [
+    "B.Tech in Computer Science"
+   ],
+   "summary": "Built RAG assistants and agents as projects."
+  },
+  "must_be_in_top_3": [
+   "c82517c3"
+  ],
+  "must_not_be_shown": [
+   "5b0dc12e",
+   "63ac88aa",
+   "39ee81b1"
+  ],
+  "never_a_gap": [
+   "MCP",
+   "Model Context Protocol",
+   "evaluation",
+   "Agent Evals",
+   "Vector Databases",
+   "LLMS",
+   "LLM APIs",
+   "Rag",
+   "Retrieval / RAG",
+   "Generative AI",
+   "GENAI",
+   "Agentic AI",
+   "AI Agents",
+   "Agentic Workflows",
+   "Agent orchestration",
+   "Multi-Agent Systems",
+   "CI/CD",
+   "CICD",
+   "React",
+   "React.js",
+   "JavaScript / TypeScript",
+   "REST APIs",
+   "AI",
+   "SQL"
+  ],
+  "jobs": [
+   {
+    "id": "c82517c3",
+    "title": "Forward Deployed Engineer – Agentic AI",
+    "company": "PRISM",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "Fresher",
+    "skills": [
+     "Python",
+     "LangChain",
+     "LangGraph",
+     "Google ADK",
+     "LLMS"
+    ],
+    "url": "https://alumnx.com/jobs/c82517c3"
+   },
+   {
+    "id": "7d140b71",
+    "title": "Product Designer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "2-10 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/7d140b71"
+   },
+   {
+    "id": "0beb6caa",
+    "title": "AI Engineering Manager",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "2-10 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/0beb6caa"
+   },
+   {
+    "id": "ee1bd6be",
+    "title": "Senior Product Manager – App",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "7-10 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/ee1bd6be"
+   },
+   {
+    "id": "fc596f39",
+    "title": "Firmware Engineer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "4-8 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/fc596f39"
+   },
+   {
+    "id": "f89f10f1",
+    "title": "Senior Manager - Brand",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "8-12 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/f89f10f1"
+   },
+   {
+    "id": "cb2cd457",
+    "title": "Algorithm Engineer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "5+ yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/cb2cd457"
+   },
+   {
+    "id": "4d8ab661",
+    "title": "Senior iOS SDK Engineer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "1-2 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/4d8ab661"
+   },
+   {
+    "id": "39ee81b1",
+    "title": "UI Designer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "1-2 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/39ee81b1"
+   },
+   {
+    "id": "bade0617",
+    "title": "Head of Science / Science Lead",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "8-15 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/bade0617"
+   },
+   {
+    "id": "5b0dc12e",
+    "title": "Social Media Intern (AI Content)",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-1 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/5b0dc12e"
+   },
+   {
+    "id": "fddb846c",
+    "title": "Applied Data Scientist",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "4-7 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/fddb846c"
+   },
+   {
+    "id": "ff672a63",
+    "title": "Senior Manager/Manager - Strategy",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "6-11 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/ff672a63"
+   },
+   {
+    "id": "1f239f2d",
+    "title": "Founders Office - D2C Growth",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "8-12 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/1f239f2d"
+   },
+   {
+    "id": "faf02227",
+    "title": "Head D2C Marketing",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "8-12 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/faf02227"
+   },
+   {
+    "id": "e697dd9b",
+    "title": "AI / Open Model Engineer",
+    "company": "",
+    "location": "Delhi, India | Gurugram, India",
+    "mode": "hybrid",
+    "experience": "5-12 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/e697dd9b"
+   },
+   {
+    "id": "05d3c548",
+    "title": "Head of Technology – Agentic AI",
+    "company": "",
+    "location": "Hyderabad, India | Gurugram, India",
+    "mode": "office",
+    "experience": "Fresher",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/05d3c548"
+   },
+   {
+    "id": "7b0b8873",
+    "title": "Wipro Walk-in Drive (12 Dec) – Python + Generative AI / Agentic AI, Data Science, AI/ML",
+    "company": "",
+    "location": "Bengaluru, India | Gurugram, India | Hyderabad, India | Pune, India",
+    "mode": "office",
+    "experience": "5+ yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/7b0b8873"
+   },
+   {
+    "id": "29dcf5cf",
+    "title": "Principal AI Architect (Generative AI & Agentic Systems)",
+    "company": "",
+    "location": "Bengaluru, India | Hyderabad, India | Gurugram, India",
+    "mode": "hybrid",
+    "experience": "8+ yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/29dcf5cf"
+   },
+   {
+    "id": "616fbc08",
+    "title": "Lead AI Ops Engineer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "hybrid",
+    "experience": "Fresher",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/616fbc08"
+   },
+   {
+    "id": "53b69911",
+    "title": "Senior AI Product Ops",
+    "company": "",
+    "location": "Pune, India | Gurugram, India",
+    "mode": "hybrid",
+    "experience": "Fresher",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/53b69911"
+   },
+   {
+    "id": "63ac88aa",
+    "title": "Builder – DevOps",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-5 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/63ac88aa"
+   },
+   {
+    "id": "444012e9",
+    "title": "Builder – Forward Deployed Engineer",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-5 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/444012e9"
+   },
+   {
+    "id": "3744ae60",
+    "title": "AI Engineer – FDE",
+    "company": "",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "1-4 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/3744ae60"
+   },
+   {
+    "id": "6a597546",
+    "title": "Senior Software Engineer",
+    "company": "",
+    "location": "Gurgaon, India",
+    "mode": "office",
+    "experience": "3-6 yrs",
+    "skills": [],
+    "url": "https://alumnx.com/jobs/6a597546"
+   }
+  ],
+  "then": [
+   {
+    "text": "Only in Gurugram",
+    "query": "Gurugram",
+    "use_resume": true,
+    "place": "gurugram|gurgaon",
+    "must_be_shown": [
+     "c82517c3"
+    ]
+   }
+  ]
  }
 ]

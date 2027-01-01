@@ -252,7 +252,7 @@ async def test_a_reason_that_claims_a_missing_skill_is_replaced(app, make):
 async def test_checked_skills_decide_between_close_scores(app, make):
     """The model's own scores change a little from run to run. How many of the listed skills the person has does not."""
     reply = await recommend(app, make, [item(1, 80), item(2, 75), item(3, 78)], job(1, skills=("Go", "Kafka", "Python", "Java")), job(2, skills=("Python", "RAG")), job(3, skills=()))
-    assert [j["title"] for j in reply.jobs] == ["AI Engineer 2", "AI Engineer 1", "AI Engineer 3"]  # 3 lists no skills, so nothing shows a match
+    assert [j["title"] for j in reply.jobs] == ["AI Engineer 2", "AI Engineer 1"]  # 3 lists no skills, so nothing shows a match
 
 
 async def test_weak_matches_and_wrong_levels_are_dropped(app, make):
@@ -271,7 +271,7 @@ async def test_a_fresher_is_not_shown_a_head_of_technology_job(app, make):
 
 async def test_no_strong_match_is_said_plainly(app, make):
     reply = await recommend(app, make, [item(1, 10)], job(1))
-    assert reply.jobs == [] and "didn't find a strong match" in reply.content
+    assert reply.jobs == [] and "No strong matches" in reply.content
 
 
 async def test_if_only_ranking_fails_the_boards_order_is_shown(app, make):
@@ -357,7 +357,7 @@ def test_jobs_that_need_clearly_more_experience_are_hidden(years, experience, hi
 
 
 async def test_a_typed_search_after_a_resume_follows_the_words(client, make):
-    react = job(1, title="Frontend Engineer", skills=("React",))
+    react = job(1, title="Frontend Engineer", skills=("React", "Python"))
     board = Board(react)
     provider = make(
         board, PROFILE, Ranking(items=[item(1, fits_request=True)]), JOBS_ROUTE.model_copy(update={"search_query": "React", "use_resume": False}),
@@ -368,7 +368,7 @@ async def test_a_typed_search_after_a_resume_follows_the_words(client, make):
     assert board.asked[1] == ("React", ["React"])
     assert "FastAPI" in provider.calls[-1]["messages"][-1]["content"]
     [card] = r["jobs"]
-    assert (card["title"], card["score"], card["matched_skills"], card["why"]) == ("Frontend Engineer", 50, [], "The listing mentions React.")
+    assert (card["title"], card["score"], card["matched_skills"], card["why"]) == ("Frontend Engineer", 78, ["Python"], "It uses your skills in Python.")
 
 
 async def test_contact_details_typed_into_a_search_do_not_reach_the_board(client, make):

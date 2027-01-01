@@ -13,16 +13,13 @@ from .request import Ask, understand
 from .resume import BOARD_SKILLS, Profile, extract_profile
 from .words import false_claims, has_skill, in_text, lacks_skill, mentions, plain
 
-MAX_TO_RANK, SHOWN, MIN_SCORE = 20, 5, 40
+MAX_TO_RANK, SHOWN = 20, 5
+MIN_SCORE = 60  # below this a job is not shown. A short list is better than a padded one
 NO_EVIDENCE = 50  # the most a job can score when none of its skills are in the resume
-MIN_TYPED_SCORE = 50  # a typed search has no resume to fall back on, so a half match is not worth showing
 BOARD_DOWN = "Alumnx Jobs isn't responding right now. Please try again shortly."
-NO_MATCH = (
-    "I looked through Alumnx Jobs but didn't find a strong match. Try asking for a skill or role, such as "
-    '"Python jobs", or browse everything at https://alumnx.com/jobs.'
-)
+BROWSE = "browse everything at https://alumnx.com/jobs."
 NOT_A_RESUME = "That file doesn't look like a resume, so I didn't search with it. Please upload a resume as a PDF or Word file."
-BUSY = "My AI models are busy, so I couldn't read your resume. Please upload it again in about a minute."
+BUSY = "My AI models are busy, so I couldn't read your resume. Please try again a little later."
 
 RANK_PROMPT = """You match one person to jobs from a job board. Judge every job, then return the best 6 at most, leaving out poor fits.
 
@@ -248,18 +245,22 @@ class Jobs:
                 fitting.sort(key=lambda j: (-sum(mentions(" , ".join((j.title, *j.skills)), w) for w in words), -sum(has_skill(has, s) for s in j.skills)))
         fitting = fitting[:MAX_TO_RANK]
         cards, ranked = await self._rank(profile, ask, said, also, fitting, call) if fitting else ([], True)
-        n, where = len(cards), " or ".join(ask.places)
-        where = (f" {ask.mode}" if ask.mode else "", f" in {where}" if where else "")
+        n = len(cards)
+        where = (f" for {ask.mode} work" if ask.mode else "") + (f" in {' or '.join(ask.places)}" if ask.places else "")
+        typed = " for your search" if ask.topic or not profile else ""
         if not n:
-            content = f"I didn't find a{where[0]} job{where[1]} that fits. Try another place, or browse everything at https://alumnx.com/jobs." if wide else NO_MATCH
+            tip = "I only show jobs that fit your resume well. Try another role or skill" if profile and ask.topic else "Try another place" if wide else 'Try asking for a skill or role, such as "Python jobs"'
+            content = f"No strong matches{f' for {ask.topic}' if ask.topic else ''}{where} right now. {tip}, or {BROWSE}"
         elif not ranked:
             content = "I couldn't rank these right now, so they are in the job board's own order:"
-        elif not profile:
-            content = f"Here {'is 1' if n == 1 else f'are {n}'}{where[0]} job{'s' * (n > 1)}{where[1]} for your search. Upload your resume to see how well each one fits you."
-        elif ask.topic:
-            content = f"Here {'is 1' if n == 1 else f'are {n}'}{where[0]} job{'s' * (n > 1)}{where[1]} for your search, scored against your resume:"
+        elif n < SHOWN:
+            content = f"Only {n} strong match{'es' * (n > 1)}{typed}{where} right now."
+        elif typed:
+            content = f"Here are {n} jobs{typed}{where}{', scored against your resume:' if profile else '.'}"
         else:
-            content = f"Here is the{where[0]} job{where[1]} that fits best:" if n == 1 else f"Here are {n}{where[0]} jobs{where[1]} that fit, best first:"
+            content = f"Here are {n} jobs{where} that fit, best first:"
+        if n and ranked and not profile:
+            content += f" Upload your resume to see how well {'it fits' if n == 1 else 'each one fits'} you."
         return Reply(kind="jobs", content=content, jobs=cards, trace={
             "answered_by": "model" if ranked and fitting else "job_board", "jobs": trace | {"found": len(found), "ranked": ranked, "shown": n},
         })
@@ -279,8 +280,8 @@ class Jobs:
         by_id, skills = {j.id: j for j in jobs}, {s for j in jobs for s in j.skills}
         best: dict[str, RankItem] = {}
         for item in ranking.items:
-            least = MIN_TYPED_SCORE if not profile else 0 if ask.topic else MIN_SCORE  # they asked for this kind of job, so show it with its honest score
-            if item.job_id in by_id and item.fits_request and item.score >= least and item.score > getattr(best.get(item.job_id), "score", -1):
+            if item.job_id in by_id and item.fits_request and item.score > getattr(best.get(item.job_id), "score", -1):
                 best[item.job_id] = item
-        top = sorted(best.values(), key=lambda i: -blend(i.score, by_id[i.job_id], profile))[:SHOWN]
+        total = {id: blend(i.score, by_id[id], profile) for id, i in best.items()}
+        top = sorted((i for i in best.values() if total[i.job_id] >= MIN_SCORE), key=lambda i: -total[i.job_id])[:SHOWN]
         return [checked_card(i, by_id[i.job_id], profile, skills, ask, also) for i in top], True

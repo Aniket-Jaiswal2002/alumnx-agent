@@ -43,23 +43,23 @@ def test_scoring(question, given, outcome):
     assert bool(problem) == (outcome != "passed")
 
 
-def test_there_are_30_questions_and_their_sections_exist():
+def test_there_are_33_questions_and_their_sections_exist():
     questions, sections = load_questions(), load_sections()
-    assert len(questions) == len({q["id"] for q in questions}) == 30
-    assert [sum(q["type"] == t for q in questions) for t in ("answerable", "unanswerable", "tricky")] == [20, 7, 3]
+    assert len(questions) == len({q["id"] for q in questions}) == 33
+    assert [sum(q["type"] == t for q in questions) for t in ("answerable", "unanswerable", "tricky")] == [23, 7, 3]
     assert all(s in sections for q in questions for s in q["sections"])
 
 
 def run(**changes):
     return {
         "id": str(uuid4()), "kind": "kb", "model": "m", "created_at": "2026-12-30T10:00:00+00:00", "fingerprint": fingerprint(),
-        "total": 30, "passed": 29, "unsupported": 0, "results": [],
+        "total": 33, "passed": 32, "unsupported": 0, "results": [],
     } | changes
 
 
 def test_the_gate_wants_a_good_score_for_exactly_this_code():
     assert gate([run()]) is None
-    assert "28" in gate([run(passed=27)])
+    assert "31" in gate([run(passed=30)])
     assert "unsupported" in gate([run(unsupported=1)])
     assert "changed" in gate([run(fingerprint="old")])
     assert "run" in gate([])
@@ -78,7 +78,7 @@ async def test_saved_runs_are_loaded_into_the_database_once(pool, tmp_path):
     await sync_runs(pool, tmp_path)
     await sync_runs(pool, tmp_path)
     [row] = await pool.fetch("select * from eval_runs where results ->> 'fingerprint' = $1 and model = 'm'", fingerprint())
-    assert (row["kind"], row["total"], row["passed"], row["created_at"].isoformat()) == ("kb", 30, 29, "2026-12-30T10:00:00+00:00")
+    assert (row["kind"], row["total"], row["passed"], row["created_at"].isoformat()) == ("kb", 33, 32, "2026-12-30T10:00:00+00:00")
 
 
 def test_the_held_out_set_is_separate_and_never_opens_the_gate():
@@ -146,3 +146,12 @@ def test_a_score_without_a_resume_fails():
 def test_a_hand_written_skill_is_never_a_gap():
     case = FRESHER | {"never_a_gap": ["Agent orchestration"]}
     assert evals.gap_in_resume(case, {"title": "x", "gap": "Agent Orchestration"}) and not evals.gap_in_resume(case, {"title": "x", "gap": "Kafka"})
+
+
+def test_weak_or_padded_lists_fail():
+    case = FRESHER | {"must_not_be_shown": ["bad"]}
+    card = {"title": "x", "score": 80, "url": "https://alumnx.com/jobs/ok"}
+    assert evals.padding(case, [card], "Only 1 strong match right now.") == "" == evals.padding(case, [card] * 5, "Here are 5 jobs")
+    assert "59" in evals.padding(case, [card | {"score": 59}], "Only 1 strong match right now.")
+    assert "should not" in evals.padding(case, [card | {"url": "https://alumnx.com/jobs/bad"}], "Only 1 strong match right now.")
+    assert "only 1" in evals.padding(case, [card], "Here is the job that fits best:")

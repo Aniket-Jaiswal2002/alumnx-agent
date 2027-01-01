@@ -12,7 +12,7 @@ function Designs({ runs }: { runs: EvalRun[] }) {
   return (
     <section className="card">
       <h2 id="designs">Search against the whole knowledge base</h2>
-      <p className="note">The same 30 questions and model. Tokens and cost are for one typical question, all model calls together.</p>
+      <p className="note">The same model. The first 30 questions were asked on both. Tokens and cost are for one typical question, all model calls together.</p>
       <div className="scroll"><table aria-labelledby="designs">
         <thead><tr><th>What the model sees</th><th>Score</th><th>Right section found</th><th>Tokens in</th><th>Est. cost</th></tr></thead>
         <tbody>{latest.map((r) => (
@@ -55,7 +55,7 @@ function Kind({ runs }: { runs: EvalRun[] }) {
       </section>
       <section className="card">
         <h2>{failed.length ? `Failed questions (${failed.length})` : jobs ? 'No failed cases' : 'No failed questions'}</h2>
-        {jobs && <p className="note">Four made-up resumes and saved lists of real jobs. The jobs that must and must not appear were chosen before the first run.</p>}
+        {jobs && <p className="note">Made-up resumes and saved lists of real jobs. The jobs that must and must not appear were chosen before the first run.</p>}
         {failed.map((r) => (
           <article className="failure" key={r.id}>
             <h3>{r.question}</h3>
@@ -68,9 +68,9 @@ function Kind({ runs }: { runs: EvalRun[] }) {
       {heldOut && <HeldOutRuns runs={runs} />}
       {!heldOut && <section className="card">
         <h2>Score history</h2>
-        <p className="note">Every run on record, oldest first, out of {latest.total}. {jobs ? 'A new version is deployed only if every case passes.' : 'A new version is deployed only if its test scored at least 28 with no unsupported answers.'}</p>
-        <Columns name={jobs ? 'Score of each job match run' : 'Score of each run'} max={latest.total} data={[...runs].reverse().map((r) => ({
-          key: r.id, value: r.passed, label: when(r.at).replace(',', ''), tip: `${when(r.at)}: ${r.passed} of ${r.total}, ${r.unsupported} unsupported`,
+        <p className="note">Every run on record, oldest first, as a share of the questions it had. {jobs ? 'A new version is deployed only if every case passes.' : 'A new version is deployed only if its test scored at least 31 of 33 with no unsupported answers.'}</p>
+        <Columns name={jobs ? 'Score of each job match run' : 'Score of each run'} max={100} data={[...runs].reverse().map((r) => ({
+          key: r.id, value: (100 * r.passed) / r.total, cap: String(r.passed), label: when(r.at).replace(',', ''), tip: `${when(r.at)}: ${r.passed} of ${r.total}, ${r.unsupported} unsupported`,
         }))} />
         <details><summary>All runs as a table</summary>
           <div className="scroll"><table>
