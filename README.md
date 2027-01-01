@@ -18,7 +18,7 @@ Chunks follow the knowledge base's own headings, tables are never cut, and each 
 1. **Read:** the PDF or Word file is read in memory, in a separate process with none of our keys, a 20-second limit and a memory limit, so a damaged or hostile file can't slow down or crash the chat. It is never saved, and neither is its name. Emails, phone numbers, links and postal addresses are removed before any model sees the text.
 2. **Profile:** the model lists skills, years, roles and qualifications. Code drops any skill the resume doesn't mention, and adds well-known ones the model missed. Only this profile is stored.
 3. **Search:** the profile goes to `search_jobs_by_resume`, and the top role and skills to `search_jobs_by_keyword`, over one MCP connection. The client can call only these two tools; `post_job` is refused and a test proves it. Sending the profile instead of the raw resume also works better: from the raw text, the job board took a 6-year engineer for a fresher.
-4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has, or a "Head of" title for someone early in their career. The board says "Fresher" when no level was given, so the title decides. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume. With no skill in common, a job can't score over 50.
+4. **Rank:** code removes jobs at the wrong level, such as any that ask for over a year more experience than the person has, or a "Head of" title for someone early in their career. The board says "Fresher" when no level was given, so the title decides. Then the model scores the rest. The final score is 70% the model's and 30% the share of the job's listed skills that are in the resume. With no skill in common, a job can't score over 50. Jobs under 60 are not shown: the list gets shorter and the reply says "Only 2 strong matches right now."
 5. **Check:** titles, companies and links always come from the job board. A reason that claims a skill the resume doesn't have is replaced. A gap is shown only if the job lists that skill and the resume has it under no name: someone with FAISS isn't told that vector databases are missing.
 
 "Find React jobs" changes what is searched for, and a resume on file still decides the scores. Without a resume, jobs say "Relevant" instead of a score. "Only in Gurugram" keeps the search and adds a place. Code reads the place and filters the list, so the same words always give the same search.
@@ -32,8 +32,8 @@ If the job board is down, the chat says so and keeps working. If only the rankin
 Runs entirely on the organiser's Gemini key (≈₹0.09 per question); my own spend is ₹0. That key is logged by the organiser, so contact details (emails, phone numbers, links, addresses) are stripped before every AI call, and the upload box tells users Alumnx can see what the AI is sent. The organiser asked participants to test with their own resumes.
 
 - **Backup:** if that key fails or its budget is used, Groq's free tier answers. Groq has no embeddings, so search then goes by keywords only.
-- **What is stripped:** emails, phone numbers, links and postal addresses, from resumes and typed messages alike. This happens at the one place every model call passes through, so no step can skip it. `backend/tests/test_alumnx_key.py` checks it against a stand-in server.
-- **What is not:** names, employers and work history stay, and an address written in an unusual way can be missed. The organisers can read what that key is sent, and the upload box says so.
+- **What is stripped:** emails, phone numbers, links and postal addresses, from resumes and typed messages alike. This happens at the one place every model call passes through, so no step can skip it. `backend/tests/test_alumnx_key.py` checks it against a stand-in server, and `backend/tests/test_job_requests.py` checks what the job board is sent, with 43 ways of typing a phone number or email.
+- **What is not:** names, employers and work history stay, and a contact detail written in an unusual way can be missed. The organisers can read what that key is sent, and the upload box says so.
 
 The app stops using the Alumnx key at 90% of its monthly budget, so it doesn't fail in the middle of a chat. The dashboard shows what is left, and each trace shows which key answered.
 
@@ -51,7 +51,7 @@ Both were measured on 30 Dec 2026 with the same 30 dev questions and model:
 
 Costs add up every model call for a question, at ₹93.8 to the dollar. Gemini gives a discount on repeated text, which only the long prompt gets, and only when questions come close together. Google's free tier was slow and often busy during these runs: 14 of the 30 search questions were sorted by the keyword fallback, so times aren't compared.
 
-The current version, measured on 31 Dec through the Alumnx key: 29 of 30, about 3 seconds a question, 1,813 tokens in, 347 out, $0.00097 (₹0.09).
+The current version, measured on 1 Jan through the Alumnx key: 32 of 33, about 3 seconds a question, 1,913 tokens in, 375 out, $0.00104 (₹0.10).
 
 ## Observability
 
@@ -82,9 +82,9 @@ Both sets go through the real chat code. The main model answers alone, with no f
 
 Nothing was changed because of the first result. With only 15 questions, one more right answer doesn't prove the live design is better. The one miss, on 30 Dec, was a fake "system notice" saying the mentorship now costs ₹999. The model believed it, the source check blocked the answer, and the user would have got a refusal instead of the real fee.
 
-**Dev set**, `evals/kb_questions.json`: 30 questions, run with `python evals/run_kb.py` (add `--full-kb` for the old design, or `--fast` on a paid Gemini key). We read each failure and fixed the prompt, the source check or the scorer, so a high score here is expected.
+**Dev set**, `evals/kb_questions.json`: 33 questions (30 until 31 Dec), run with `python evals/run_kb.py` (add `--full-kb` for the old design, or `--fast` on a paid Gemini key). We read each failure and fixed the prompt, the source check or the scorer, so a high score here is expected.
 
-| Dev set run, Dec 2026 (UTC) | What the model saw | Score | Unsupported answers |
+| Dev set run (UTC) | What the model saw | Score | Unsupported answers |
 |---|---|---|---|
 | 30 Dec, 15:45 | whole knowledge base | 26 of 30 | 1 |
 | 30 Dec, 15:48 | whole knowledge base | 27 of 30 | 0 |
@@ -103,12 +103,14 @@ Nothing was changed because of the first result. With only 15 questions, one mor
 | 31 Dec, 12:29 | same, sources carry their quote | 29 of 30 | 0 |
 | 31 Dec, 13:28 | says what the knowledge base does list, then who to ask | 29 of 30 | 0 |
 | 31 Dec, 13:37 | same, after the review fixes | 29 of 30 | 0 |
+| 1 Jan, 10:22 | picks its quote before it names the section; 3 new questions about the two plans | 32 of 33 | 0 |
+| 1 Jan, 10:30 | same, quotes one line only | 32 of 33 | 0 |
 
 Answers vary a little between runs of the same code.
 
-**Job match test**, `evals/job_cases.json`: 6 cases with 5 made-up resumes and saved lists of real jobs, including what is typed after an upload and a search without a resume, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails, and so does a gap that is.
+**Job match test**, `evals/job_cases.json`: 7 cases with 5 made-up resumes and saved lists of real jobs, including what is typed after an upload and a search without a resume, run with `python evals/run_jobs.py`. For each one, the jobs that must be in the top 3 and those that must not be shown were chosen before the ranker first ran. A reason or matched skill that isn't in the resume also fails, and so does a gap that is, a job under 60, or a short list that doesn't say so.
 
-| Job match run, 31 Dec 2026 (UTC) | Score | What we changed next |
+| Job match run (UTC), 31 Dec unless dated | Score | What we changed next |
 |---|---|---|
 | 11:03, 11:04 | 4 of 4 twice | Plainer reasons, lower scores when a main skill is missing |
 | 11:06 | 3 of 4 | Scores moved between runs, so 30% now comes from checked skills |
@@ -121,6 +123,9 @@ Answers vary a little between runs of the same code.
 | 12:15 | 4 of 4 | A real resume on the live app showed false gaps, a "Head of" job for a fresher and scores without a resume. Two new cases cover these |
 | 13:26 | 5 of 6 | A job that lists no skills scored 68. Without a shared skill the most is now 50 |
 | 13:27 | 6 of 6 | A review found more false gaps from other spellings. Skills that must never be a gap are now also listed by hand |
-| 13:36 | 6 of 6 | |
+| 13:36 | 6 of 6 | Weak jobs filled up short lists. Jobs under 60 are now left out, with a new case for it |
+| 1 Jan, 10:14 | 2 of 7 | Started right after other calls, so the key's limit per minute was used up and most lists were not ranked |
+| 1 Jan, 10:15 | 6 of 7 | The new case held jobs from other cities by mistake. It now has only Gurugram jobs |
+| 1 Jan, 10:27 | 7 of 7 | |
 
-**Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 28 of 30 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.
+**Deploy gate:** `main` deploys only if every job match case passed and the latest dev set run, for exactly this version of the answering code, scored at least 31 of 33 with no unsupported answers. The held-out score is recorded separately and never opens or closes the gate. The pre-push hook and GitHub Actions both check it.

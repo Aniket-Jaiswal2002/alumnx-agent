@@ -155,3 +155,14 @@ def test_weak_or_padded_lists_fail():
     assert "59" in evals.padding(case, [card | {"score": 59}], "Only 1 strong match right now.")
     assert "should not" in evals.padding(case, [card | {"url": "https://alumnx.com/jobs/bad"}], "Only 1 strong match right now.")
     assert "only 1" in evals.padding(case, [card], "Here is the job that fits best:")
+
+
+def test_our_contact_line_does_not_count_as_admitting_a_gap():
+    from app.chat import CONTACT
+    assert score(REFUND, reply(f"Yes, you get it all back.\n\n{CONTACT}"))[0] == "unsupported"
+
+
+def test_the_reversed_plan_answer_fails():
+    question = next(q for q in load_questions() if q["id"] == "plan-which-one")
+    assert score(question, reply("The Standard plan has mock interviews. Placement Support does not.", ["S3.1"]))[0] != "passed"
+    assert score(question, reply("The plan with Placement Support has mock interviews. The Standard plan does not include them.", ["S3.3"]))[0] == "passed"

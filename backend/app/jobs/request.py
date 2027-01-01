@@ -11,14 +11,16 @@ PLACES = {
     "Kolkata": ("Calcutta",), "Hyderabad": (), "Pune": (), "Noida": (), "Ahmedabad": (), "Jaipur": (), "Kochi": ("Cochin",), "Indore": (),
     "Chandigarh": (), "Mohali": (), "Coimbatore": (), "Thiruvananthapuram": ("Trivandrum",), "Visakhapatnam": ("Vizag",), "Vijayawada": (),
     "Lucknow": (), "Bhubaneswar": (), "Nagpur": (), "Surat": (), "Vadodara": (), "Mysuru": ("Mysore",), "Bhopal": (), "Goa": (), "India": (),
-    "San Francisco": (), "New York": (), "London": (), "Singapore": (), "Dubai": (), "United States": ("USA",), "United Kingdom": (), "Canada": (), "Germany": (),
+    "San Francisco": (), "New York": (), "London": (), "Singapore": (), "Dubai": (), "United States": ("USA", "America"), "United Kingdom": (), "Canada": (), "Germany": (),
     "Nashik": (), "Thane": (), "Aurangabad": (), "Patna": (), "Ranchi": (), "Raipur": (), "Kanpur": (), "Agra": (), "Varanasi": (), "Dehradun": (), "Guwahati": (),
     "Mangaluru": ("Mangalore",), "Madurai": (), "Tiruchirappalli": ("Trichy",), "Warangal": (), "Rajkot": (), "Udaipur": (), "Jodhpur": (), "Ludhiana": (),
-    "Faridabad": (), "Ghaziabad": (), "Hubli": (), "Puducherry": ("Pondicherry",),
+    "Faridabad": (), "Ghaziabad": (), "Hubli": (), "Kota": (), "Puducherry": ("Pondicherry",),
 }
 SHORT = (("United States", re.compile(r"\bU\.?S\.?(?!\w)")), ("United Kingdom", re.compile(r"\bU\.?K\.?(?!\w)", re.I)))  # "us" is a word, "US" is a place
 REGIONS = {"NCR": ("Delhi", "Gurugram", "Noida")}
-MODES = {"remote": r"remote(ly)?|work from home|wfh", "hybrid": r"hybrid", "office": r"on-?site|in-?office|office"}
+MODES = {"remote": r"remote(ly)?|work from home|wfh", "hybrid": r"hybrid", "office": r"on-?site|in-?office|(?<!microsoft )(?<!ms )(?<!back )(?<!front )office(?! (manager|admin\w*|assistant|executive))"}
+NOT_MODE = re.compile(r"\b(not|no|non|without|except)[ -](in[ -])?(remote|work from home|wfh|office)\b", re.I)
+NOT_A_CITY = frozenset(("indoor", "indoors", "german"))  # words that look like a misspelt place
 
 # Words that don't say what work they want, in English and in Hinglish.
 PLAIN_REQUEST = re.compile(
@@ -32,6 +34,12 @@ ABOUT_RESUME = re.compile(r"\b(resume|cv|profile|my (skills?|skillset|experience
 NARROWS = re.compile(r"\b(only|just|ones?|those|these|instead|which of|sirf|bas|wale|wala|wali)\b", re.I)
 ANYWHERE = re.compile(r"\b(anywhere|any (place|city|location))\b", re.I)
 UNKNOWN_PLACE = re.compile(r"\b(?:in|near|around) (?:the )?([a-z]{4,}(?: [A-Z][a-z]+)?)\b", re.I)
+# A kind of company or of contract. The board lists neither, so these can't narrow a search.
+COMPANY = re.compile(
+    r"\b(startups?|compan\w+|firms?|mncs?|agenc\w+|industr\w+|sectors?|domains?|fields?|organi[sz]ations?|healthcare|health|bank\w*|fintech|edtech|product|services?|retail|education|government|private|public"
+    r"|big|small|large|early|stage|full[- ]?time|part[- ]?time|paid|unpaid|contract|permanent|verified|recent|urgent|high[- ]?paying|walk-?ins?|english|hindi|tech|technology|software)\b", re.I,
+)
+ONLY_JOBS = re.compile(r"\b(?:only|just|sirf|bas)\b(.{1,40}?)\b(?:jobs|roles|positions|openings|vacancies)\b", re.I)  # "only teaching jobs"
 ROLE = re.compile(r"\b(engineer\w*|develop\w+|scientist|analyst|analytics|design\w*|architect|manager|consultant|tester|testing|intern|internship|researcher|writer|sales|marketing|finance|hr|devops)\b", re.I)
 ALSO_WORK = ("Go", "R", "C", "C#", "Excel", "AI", "Rust", "Scala", "PHP", "Ruby", "Swift", "Kotlin", "Angular", "Vue", "Full Stack", "Frontend", "Backend", "Data")
 
@@ -84,9 +92,11 @@ def _take(text: str) -> tuple[str, tuple[str, ...], str]:
         text, n = short.subn(" ", text)
         places += [place] if n else []
     for word in re.findall(r"[A-Za-z]{5,}", text):  # "Hydrabad", "Gurgoan"
-        if not PLAIN_REQUEST.fullmatch(word) and (place := _misspelt(word)):
+        if not PLAIN_REQUEST.fullmatch(word) and word.lower() not in NOT_A_CITY and (place := _misspelt(word)):
             text, places = text.replace(word, " ", 1), [*places, place]
     mode = ""
+    if m := NOT_MODE.search(text):
+        text, mode = NOT_MODE.sub(" ", text), "remote" if m[3].lower() == "office" else "office"
     for name, pattern in MODES.items():
         text, n = re.subn(rf"\b({pattern})\b", " ", text, flags=re.I)
         mode = mode or (name if n else "")
@@ -126,10 +136,11 @@ def understand(text: str, query: str, narrows: bool, last: Ask) -> Ask:
     """query and narrows are the model's reading. What the text itself says comes first."""
     _, places, mode = _take(text)
     cue = bool(NARROWS.search(text))
-    if not places and cue and (m := UNKNOWN_PLACE.search(_take(text)[0])) and _work(m[1]) and not is_work(m[1]):
+    if not places and cue and (m := UNKNOWN_PLACE.search(_take(text)[0])) and _work(m[1]) and not is_work(m[1]) and not COMPANY.search(m[1]):
         places, text = (m[1].title(),), text.replace(m[1], " ")
     topic = _topic(text, query, narrows)
-    if topic and not (cue and not is_work(topic)):
+    named = (m := ONLY_JOBS.search(text)) and _work(m[1]) and not COMPANY.search(m[1])
+    if topic and (not cue or named or is_work(topic)):
         return Ask(topic, places or (last.places if cue else ()), mode or (last.mode if cue else ""))
     if ABOUT_RESUME.search(text):
         return Ask("", places, mode)

@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .jobs.request import names_work
 from .kb import Section, closest_excerpt, holds_quote, judge_citation, kb_prompt
@@ -54,7 +54,8 @@ class Classification(Out):
 class KBAnswer(Out):
     answerable: bool
     answer: str
-    quote: str  # before section_ids: the model writes in this order, and has to pick the quote before it can say where that is from
+    quote: str = Field(description="One line of the knowledge base, 5 to 20 words, copied exactly. Never a whole list: for a list, copy only its longest line.")
+    # before section_ids: the model writes in this order, and has to pick the quote before it can say where that is from
     section_ids: list[str]
 
 
@@ -142,8 +143,10 @@ def route_by_keywords(text: str) -> Classification:
 
 CONTACT = "For anything it doesn't cover, ask the Alumnx team at support@alumnx.com or on WhatsApp at +91 99490 14298."
 NOT_COVERED = re.compile(
-    r"\b(doesn't|does not|don't|do not|isn't|is not|aren't|are not|not) (\w+ )?(mention|mentioned|cover|covered|list|listed|specify|specified|say|state|include|provide|provided|in the knowledge base"
-    r"|have (any |specific )?(information|details))\b|\bno (specific )?(information|details|mention)\b|\b(zikr|mention|jaankari|jankari|information|details?)\b.{0,25}\bnah?in?\b", re.I,
+    r"\b(doesn't|does not|don't|do not|isn't|is not|aren't|are not|not) (\w+ )?(mention|mentioned|covered|list|listed|specify|specified|say|state|in the knowledge base"
+    r"|have (any |specific )?(information|details))\b"
+    r"|\b(knowledge base|it|text|information) (\w+ )?(doesn't|does not) (\w+ )?(cover|include|provide)\b"  # "The fee does not include GST" is a full answer
+    r"|\bno (specific )?(information|details|mention)\b|\b(zikr|mention|jaankari|jankari|information|details?)\b.{0,25}\bnah?in?\b", re.I,
 )
 
 

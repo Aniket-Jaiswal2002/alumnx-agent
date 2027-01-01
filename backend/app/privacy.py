@@ -8,11 +8,21 @@ import re
 ALUMNX_OWN = re.compile(
     r"[\w.+-]{1,64}@alumnx\.com|(\+?91[\s-]*)?99490[\s-]*14298|(https?://)?(www\.)?alumnx\.com(/[\w/-]*)?|linkedin\.com/in/vijenderp", re.I,
 )
+DASH = r"\-\u2010-\u2015\u2212"
+JOB_WORD = r"(?:engineer|developer|intern|analyst|scientist|manager|lead|head|consultant|designer|architect|trainee|associate|executive|officer|director|founder|working|worked|work|employed|jobs?|roles?)"
+MAIL = r"(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|icloud|proton(?:mail)?|rediffmail|zoho|aol)"
+AT, DOT = r"(?:@|[(\[{]\s?at\s?[)\]}])", r"(?:\.|[(\[{]\s?dot\s?[)\]}]|\sdot\s)"
 # Lengths are limited so that a huge unbroken text can't make the search slow.
 CONTACT = re.compile(
     r"https?://\S+|\bwww\.\S+"
     r"|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{2,63}){1,4}"  # an email address
-    r"|(?<!\d)\(?(?:\+?\d(?:[^\S\n]|[().\-–—/]){0,3}){10,}"  # a phone number: ten digits or more
+    # "asha @ gmail.com", "asha(at)gmail.com" and "asha at gmail dot com", but not "Engineer @ Booking.com"
+    rf"|(?<![\w.+-])(?!{JOB_WORD}\s)[\w.+-]{{1,64}}\s{{0,2}}{AT}\s{{0,2}}[\w-]{{1,63}}(?:\s{{0,2}}{DOT}\s{{0,2}}[\w-]{{2,63}}){{1,4}}"
+    rf"|(?<![\w.+-])[\w.+-]{{1,64}}\sat\s(?:{MAIL}\s{{0,2}}{DOT}|[\w-]{{1,63}}\sdot\s)\s{{0,2}}[\w-]{{2,63}}"
+    rf"|(?<!\d)\(?(?:\+?\d(?:[^\S\n]|[().{DASH}/_*\u200b-\u200d\u2060]){{0,3}}){{10,}}"  # a phone number: ten digits or more
+    # Split by a comma, a divider or a new line. Only in a phone number's own groups, so that prices and years stay.
+    r"|(?<![\d,])(?:\+?91\W{0,3})?[6-9]\d{4}[\s,;|•·_*.]{1,6}\d{5}(?![\d,]\d)"
+    r"|(?<![\d,])(?:\+?91\W{0,3})?[6-9]\d{2}[\s,;|•·]{1,4}\d{3}[\s,;|•·]{1,4}\d{4}(?!\d)"
     r"|\b(?:linkedin\.com/in|github\.com)/[\w-]+", re.I,
 )
 YEAR = re.compile(r"(?<!\d)(19|20)\d\d(?!\d)")

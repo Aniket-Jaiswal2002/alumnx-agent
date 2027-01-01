@@ -3515,7 +3515,8 @@
   "must_not_be_shown": [
    "5b0dc12e",
    "63ac88aa",
-   "39ee81b1"
+   "39ee81b1",
+   "madeup01"
   ],
   "never_a_gap": [
    "MCP",
@@ -3799,6 +3800,22 @@
     "experience": "3-6 yrs",
     "skills": [],
     "url": "https://alumnx.com/jobs/6a597546"
+   },
+   {
+    "id": "madeup01",
+    "title": "Data Platform Engineer",
+    "company": "Made-up company",
+    "location": "Gurugram, India",
+    "mode": "office",
+    "experience": "0-2 yrs",
+    "skills": [
+     "Python",
+     "Apache Spark",
+     "Kafka",
+     "Scala",
+     "Hadoop"
+    ],
+    "url": "https://alumnx.com/jobs/madeup01"
    }
   ],
   "then": [

@@ -76,6 +76,12 @@ def has_skill(evidence: str, skill: str) -> bool:
     return any(mentions(evidence, p) or any(mentions(evidence, name) for name, others in MEANS.items() if plain(p) in map(plain, others)) for p in parts(skill))
 
 
+def shown_in(text: str, skill: str) -> bool:
+    """has_skill for the file itself, where "the next quarter" is not Next.js."""
+    names = (*parts(skill), *(name for name, others in MEANS.items() if {plain(p) for p in parts(skill)} & {plain(o) for o in others}))
+    return any(in_text(text, n) if len(n) > 2 else n.isupper() and bool(re.search(rf"\b{n}\b", text)) for n in names)
+
+
 def lacks_skill(evidence: str, skill: str) -> bool:
     """Stricter than not has_skill: "LLM evaluation" is no gap for someone with "agent evaluation" and "LLMs"."""
     words = [w for w in plain(skill).split() if w not in VAGUE]

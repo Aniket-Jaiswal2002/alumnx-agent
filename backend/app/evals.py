@@ -10,8 +10,8 @@ from uuid import UUID
 
 import asyncpg
 
-from .chat import Reply
-from .jobs.rank import MIN_SCORE, SHOWN, TITLES
+from .chat import CONTACT, Reply
+from .jobs.rank import TITLES
 from .jobs.words import false_claims, has_skill, mentions
 from .kb import KB_PATH, contains
 from .retrieval import EMBEDDINGS, Chunk
@@ -44,7 +44,7 @@ def score(question: dict, reply: Reply) -> tuple[Outcome, str]:
     """Return the outcome and, unless it passed, what was wrong."""
     if reply.trace.get("answered_by") not in ("model", "fixed_reply"):
         return "no_reply", "The model was too busy to answer"
-    content = _same_style(reply.content)
+    content = _same_style(reply.content.replace(CONTACT, ""))  # that line says "doesn't cover" whatever the answer was
     said = [t for t in question["must_not_include"] if contains(content, _same_style(t))]
     if said and reply.kind != "refusal":
         return "unsupported", f'Said "{said[0]}"'
@@ -128,13 +128,16 @@ def score_jobs(case: dict, cards: list[dict], profile: dict) -> tuple[Outcome, s
     return "passed", ""
 
 
+LOWEST, FULL = 60, 5  # written here too, so a change in the app alone fails the test
+
+
 def padding(case: dict, cards: list[dict], content: str) -> str:
     """What is wrong with a list that should hold strong matches only, and say so when there are few."""
-    if low := next((c for c in cards if c["score"] is not None and c["score"] < MIN_SCORE), None):
-        return f'"{low["title"]}" scores {low["score"]}, below {MIN_SCORE}'
+    if low := next((c for c in cards if c["score"] is not None and c["score"] < LOWEST), None):
+        return f'"{low["title"]}" scores {low["score"]}, below {LOWEST}'
     if bad := next((c for c in cards if c["url"].rsplit("/", 1)[-1] in case.get("must_not_be_shown", [])), None):
         return f'"{bad["title"]}" should not be shown'
-    if 0 < len(cards) < SHOWN and not re.search(rf"\bOnly {len(cards)} strong match", content):
+    if 0 < len(cards) < FULL and not re.search(rf"\bOnly {len(cards)} strong (\w+ )?match", content):
         return f"The reply does not say there is only {len(cards)}"
     return ""
 

@@ -315,7 +315,7 @@ SENTENCES = [
 def leaked(contact, sent):
     """Any part of the contact detail that could identify someone, however it is spaced."""
     sent = str(sent).lower()
-    if "@" in contact:
+    if any(c.isalpha() for c in contact):
         return any(part in sent for part in ("asha", "example.co"))
     ours = ("after 6 pm", "0 years of experience")  # the only other digits: from the message, and from the saved resume
     for phrase in ours:
@@ -343,7 +343,7 @@ async def test_no_contact_detail_typed_in_chat_reaches_the_board(app, pool, cont
 def leaked_to_model(contact, provider):
     sent = " ".join(m["content"] for c in provider.calls for m in c["messages"][1:]).lower()
     digits = "".join(c for c in contact if c.isdigit())[-10:]
-    return ("asha" in sent) if "@" in contact else digits in "".join(c for c in sent if c.isdigit())
+    return ("asha" in sent) if any(c.isalpha() for c in contact) else digits in "".join(c for c in sent if c.isdigit())
 
 
 class Remembers:
@@ -412,3 +412,88 @@ async def test_busy_messages_do_not_promise_a_minute(talk):
     [up], _ = await talk(Board(job(1)), [ProviderError("down", retry=False)])
     assert up["content"] == "My AI models are busy, so I couldn't read your resume. Please try again a little later."
     assert "Please try again a little later." in NO_MATCH and "minute" not in NO_MATCH
+
+
+# --- found by the second review
+
+ODD_CONTACTS = [
+    "98765, 43210", "98765,43210", "987, 654, 3210", "98765_43210", "98765*43210", "98765 | 43210", "98765....43210", "98765\u201143210", "98765\u221243210", "98765\u200b43210", "98765\n43210",
+    "+91 98765, 43210", "asha @ gmail.com", "asha@ gmail.com", "asha at gmail dot com", "asha(at)gmail.com", "asha [at] example [dot] com", "asha at gmail.com", "asha @ example.co.in",
+]
+
+
+@pytest.mark.parametrize("contact", ODD_CONTACTS)
+async def test_oddly_typed_contact_details_are_removed_too(pool, contact):
+    from app.privacy import redact
+    for sentence in SENTENCES:
+        assert not leaked(contact, redact(sentence.format(contact))), redact(sentence.format(contact))
+    for text in (f"Python jobs {contact}", f"Find jobs, {contact}"):
+        board, provider = Board(job(1, **ENTRY)), FakeProvider(ranked((1, 80, [])))
+        jobs = Jobs(LLM([provider], Quota(pool, {}), retry_delay=0, round_delay=0), board, Remembers(None))
+        await jobs.search(text, text, True, None, message_id=None)
+        assert board.asked and not leaked(contact, board.asked) and not leaked_to_model(contact, provider)
+
+
+@pytest.mark.parametrize("text", [
+    "I pay ₹25,000 or ₹20,060", "Fees: 20,060, 25,000", "AI Engineer @ Booking.com since 2019, 2020, 2021", "B.Tech 2019 | 2023 | 85%", "worked at amazon.com", "CGPA 8.5, 2022, 2023, 2024",
+])
+def test_figures_years_and_employers_are_kept(text):
+    from app.privacy import redact
+    assert redact(text) == text
+
+
+@pytest.mark.parametrize("text, query, want", [
+    ("only in startups", "startups", REACT_PUNE), ("only in healthcare", "healthcare", REACT_PUNE), ("only in product companies", "product companies", REACT_PUNE), ("only startup jobs", "startup", REACT_PUNE),
+    ("only teaching jobs", "teaching", Ask("teaching", ("Pune",))), ("just accounting roles", "accounting", Ask("accounting", ("Pune",))), ("only paid jobs", "paid", REACT_PUNE),
+    ("Find me indoor sales jobs", "indoor sales", Ask("indoor sales")), ("not remote", "", Ask("React", ("Pune",), "office")), ("Find Microsoft Office jobs", "Microsoft Office", Ask("Microsoft Office")),
+    ("only in Kota", "Kota", Ask("React", ("Kota",))), ("only in America", "America", Ask("React", ("United States",))),
+])
+def test_companies_trades_and_lookalike_words(text, query, want):
+    assert understand(text, query, False, REACT_PUNE) == want
+
+
+async def test_an_unknown_place_is_not_carried_into_the_next_message(talk):
+    here = job(1, location="Pune, India", **ENTRY)
+    [_, nowhere, again], _ = await talk(Board(here), [READ, ranked((1, 90, [])), sorted_as("Xanadu", True), sorted_as("", True), ranked((1, 90, []))], "only in Xanadu", "show me more")
+    assert nowhere["jobs"] == [] and "in Xanadu" in nowhere["content"] and titles(again) == [here.title]
+
+
+@pytest.mark.parametrize("answer", [
+    "Placement Support adds mock interviews. The Standard plan doesn't include them.", "The fee does not include GST.", "GST is not included in that figure.", "The plan doesn't cover travel.",
+])
+def test_a_complete_answer_gets_no_contact_line(answer):
+    from app.chat import with_contact
+    assert with_contact(answer) == answer
+
+
+async def test_everyday_words_do_not_hide_a_gap_during_the_upload(talk):
+    RESUME.append("Plan for the next quarter. I react quickly.")
+    try:
+        board = Board(job(1, skills=("Python", "React", "Next.js"), **ENTRY))
+        [up, later], _ = await talk(board, [READ, ranked((1, 90, ["React", "Next.js"])), sorted_as("", True), ranked((1, 90, ["React", "Next.js"]))], "jobs that fit my resume")
+    finally:
+        RESUME.pop()
+    assert up["jobs"][0]["gap"] == later["jobs"][0]["gap"] == "React, Next.js"
+
+
+async def reply_to(jobs, ask, profile):
+    found = Jobs(None, Board(), Remembers(None))
+
+    async def cards(*_):
+        return [{}] * jobs, True
+    found._rank, found._board = cards, Board(job(1, location="Delhi, Pune", mode="remote", **ENTRY))
+    return (await found.recommend(profile, ask)).content
+
+
+@pytest.mark.parametrize("jobs, ask, resume, says", [
+    (1, Ask("Python", ("Pune",), "remote"), True, "Only 1 strong remote match for your search in Pune right now."),
+    (3, Ask("", ("Delhi", "Gurugram", "Noida")), True, "Only 3 strong matches in Delhi, Gurugram or Noida right now."),
+    (5, Ask("", ("Pune",), "remote"), True, "Here are 5 remote jobs in Pune that fit, best first:"),
+    (0, Ask("Python"), False, "No strong matches for Python right now. Try another role or skill, or browse everything at https://alumnx.com/jobs."),
+    (0, Ask("", (), "remote"), True, 'No strong remote matches right now. Try without "remote", or browse everything at https://alumnx.com/jobs.'),
+    (0, Ask("", ("Pune",)), True, "No strong matches in Pune right now. Try another place, or browse everything at https://alumnx.com/jobs."),
+    (0, Ask("React"), True, "No strong matches for React right now. I only show jobs that fit your resume well. Try another role or skill, ask for jobs that fit your resume, or browse everything at https://alumnx.com/jobs."),
+    (0, Ask(), True, 'No strong matches right now. Try asking for a skill or role, such as "Python jobs", or browse everything at https://alumnx.com/jobs.'),
+])
+async def test_every_reply_reads_well(jobs, ask, resume, says):
+    assert await reply_to(jobs, ask, READ if resume else None) == says
