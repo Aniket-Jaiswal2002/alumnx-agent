@@ -105,6 +105,7 @@ Nothing was changed because of the first result. With only 15 questions, one mor
 | 31 Dec, 13:37 | same, after the review fixes | 29 of 30 | 0 |
 | 1 Jan, 10:22 | picks its quote before it names the section; 3 new questions about the two plans | 32 of 33 | 0 |
 | 1 Jan, 10:30 | same, quotes one line only | 32 of 33 | 0 |
+| 1 Jan, 10:58 | same answers code, run again because the shared scoring file changed | 32 of 33 | 0 |
 
 Answers vary a little between runs of the same code.
 
